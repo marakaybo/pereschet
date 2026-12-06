@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d6b3a">
+<meta name="app-version" content="3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Пересчёт</title>
+<style>
+:root{--bg:#f2f1ec;--card:#fff;--ink:#141414;--mute:#686868;--line:#d9d7ce;--ok:#1d6b3a;--okbg:#e2f0e5;--okline:#b5d9bf;--blue:#1452b8;--bluebg:#dfe8fa;--red:#b3261e;--redbg:#fbe7e5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.3 system-ui,Roboto,"Segoe UI",Arial,sans-serif}
+body.lock{overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:disabled{opacity:.28;cursor:default}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;height:72px;padding:10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.hb{flex:none;width:52px;height:52px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:28px;line-height:1}
+#back{display:none}
+body.deep #back{display:block}
+#q{flex:1;min-width:0;height:52px;border:2px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;background:var(--card);color:var(--ink)}
+#q:focus{outline:none;border-color:var(--blue)}
+main{padding:10px 10px 120px}
+.banner{display:flex;align-items:center;gap:10px;background:var(--bluebg);color:var(--blue);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:700}
+.banner span{flex:1}
+.banner button{width:44px;height:44px;font-size:22px;color:var(--blue)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;gap:8px;text-align:left;background:var(--card);border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
+.tile .tt{display:flex;gap:10px;align-items:baseline}
+.tile .zc{min-width:34px;font-weight:700;color:var(--mute)}
+.tile b{flex:1;font-size:20px}
+.tile .cnt{color:var(--mute);font-size:17px;white-space:nowrap}
+.tile.full{background:var(--okbg);border-color:var(--okline)}
+.tile.task{background:var(--bluebg);border-color:#b9cdf3}
+.tile.task .zc,.tile.task b{color:var(--blue)}
+.tile.newz{background:#fff6d8;border-color:#ecd98f}
+.tile.xtra{border-style:dashed}
+.addx{justify-content:center;font-weight:700;color:var(--blue);border-style:dashed}
+.tag.nt{background:#fff3c4;color:#7a5a00}
+.nchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.nchip{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:18px}
+.act{flex:none;min-height:48px;border-radius:12px;padding:0 14px;font-weight:700;font-size:18px;background:var(--card);border:2px solid var(--line)}
+.act.on{background:#fff3c4;border-color:#ecd98f;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv .no{flex:.5}
+.bar{height:8px;background:#e6e4dc;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+h2{margin:4px 4px 6px;font-size:23px}
+h3{position:sticky;top:72px;z-index:2;margin:0;padding:12px 6px 6px;background:var(--bg);font-size:15px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 8px;min-height:66px}
+.row.done{background:var(--okbg);border-color:var(--okline)}
+.row .t{flex:1;min-width:0}
+.row .nm{display:block}
+.row .ar{display:block;color:var(--mute);font-size:15px;margin-top:2px}
+.row .q{font-weight:700;font-size:23px;white-space:nowrap;color:var(--ok)}
+.row .q small{font-size:15px;font-weight:400}
+.zt{font-size:14px;color:var(--mute);font-weight:700;margin-right:6px}
+.row .ph{flex:none;width:56px;height:56px;border-radius:8px;object-fit:contain;background:#fff;margin:-4px 0}
+.row span.ph{background:#efede6}
+.row .nm.s{font-weight:700}
+.top .ph{flex:none;width:96px;height:96px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--line)}
+.top .full{color:var(--mute);font-size:15px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tag{flex:none;font-size:13px;font-weight:700;padding:4px 7px;border-radius:6px;white-space:nowrap}
+.tag.no{background:var(--redbg);color:var(--red)}
+.tag.new{background:var(--bluebg);color:var(--blue)}
+.empty{text-align:center;color:var(--mute);padding:40px 0}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:10px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.big{flex:1;min-height:64px;border-radius:14px;font-size:20px;font-weight:700;padding:0 8px;white-space:nowrap}
+.blue{background:var(--blue);color:#fff}
+.green{background:var(--ok);color:#fff}
+.plain{background:var(--card);border:2px solid var(--line)}
+.warn{background:var(--card);border:2px solid var(--red);color:var(--red)}
+.ov{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;height:100dvh}
+.top{display:flex;gap:10px;align-items:flex-start;padding:10px;border-bottom:1px solid var(--line)}
+.top .ttl{flex:1;min-width:0;padding-top:2px}
+.top .nm{font-weight:700;font-size:20px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.top .ar{color:var(--mute);font-size:16px;margin-top:2px}
+.bcs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-family:ui-monospace,monospace;background:#e9e7df;border-radius:8px;padding:6px 9px}
+.chip.new{background:var(--bluebg);color:var(--blue);font-weight:700}
+.chip button{font-size:18px;width:28px;height:28px;color:inherit}
+.scanbtn{flex:none;min-height:48px;border-radius:12px;padding:0 16px;font-weight:700;font-size:18px}
+.disp{margin:0 10px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:96px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end}
+.disp .ex{font-size:24px;color:var(--mute);word-break:break-all;text-align:right}
+.disp .tot{font-size:40px;font-weight:700;line-height:1.1}
+.disp .tot small{font-size:22px;font-weight:400;color:var(--mute)}
+.disp .err{color:var(--red);font-size:18px;font-weight:700}
+.disp .when{font-size:14px;color:var(--mute)}
+.pad{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:8px;padding:10px;min-height:250px;max-height:420px}
+.key{background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:30px;font-weight:600}
+.key.op{background:#e9e7df}
+.key.sm{font-size:19px}
+.key:active{background:#d8d5ca}
+.sv{display:flex;gap:10px;padding:0 10px calc(10px + env(safe-area-inset-bottom))}
+#scan{background:#000;color:#fff}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.frame{position:absolute;left:8%;right:8%;top:38%;height:24%;border:4px solid rgba(255,255,255,.9);border-radius:16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}
+#scTitle{position:absolute;top:0;left:0;right:0;padding:16px;font-size:19px;font-weight:700;text-shadow:0 1px 4px #000}
+#scMsg{position:absolute;top:45%;left:0;right:0;text-align:center;padding:0 20px;font-size:21px;font-weight:700}
+.scb{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 10px calc(14px + env(safe-area-inset-bottom))}
+.scb .big{background:rgba(255,255,255,.92);color:#111;border:0}
+.scb #scTorch{flex:none;width:72px;font-size:26px}
+.scb #scTorch.on{background:#ffd54a}
+.dlgw{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.dlg{width:100%;max-width:560px;background:var(--bg);border-radius:18px 18px 0 0;padding:20px 14px calc(14px + env(safe-area-inset-bottom))}
+.dlg p{margin:0 4px 18px;font-size:21px;white-space:pre-line}
+.dlg .bb{display:flex;flex-direction:column;gap:10px}
+.dlg input{width:100%;height:60px;font:inherit;font-size:22px;border:2px solid var(--line);border-radius:12px;padding:0 14px;margin-bottom:14px}
+.info{color:var(--mute);font-size:16px;margin:0 4px 16px;white-space:pre-line}
+#toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;background:#222;color:#fff;padding:12px 20px;border-radius:12px;font-size:19px;max-width:90%;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <button class="hb" id="back" aria-label="Назад">‹</button>
+  <input id="q" type="search" placeholder="Поиск" autocomplete="off" enterkeyhint="search">
+  <button class="hb" id="menu" aria-label="Меню">⋯</button>
+</header>
+<main id="main"><p class="empty">Загрузка…</p></main>
+<div class="foot">
+  <button class="big blue" id="fScan">📷 Сканировать</button>
+  <button class="big plain" id="fSend">Экспорт</button>
+</div>
+
+<div class="ov" id="sheet" hidden>
+  <div class="top">
+    <button class="hb" data-close aria-label="Назад">‹</button>
+    <div class="ttl"><div class="nm" id="sNm"></div><div class="full" id="sFull"></div><div class="ar" id="sAr"></div></div>
+    <img class="ph" id="sPh" alt="" hidden>
+  </div>
+  <div class="bcs" id="sBc"></div>
+  <div class="disp" id="sDisp"></div>
+  <div class="pad" id="sPad"></div>
+  <div class="sv"><button class="big plain no" id="sNo">Нет</button><button class="big green" id="sSave">Сохранить</button></div>
+</div>
+
+<div class="ov" id="scan" hidden>
+  <video id="vid" playsinline muted></video>
+  <div class="frame"></div>
+  <div id="scTitle"></div>
+  <div id="scMsg"></div>
+  <div class="scb">
+    <button class="big" id="scTorch" hidden>🔦</button>
+    <button class="big" id="scDigits">Цифры</button>
+    <button class="big" data-close>Отмена</button>
+  </div>
+</div>
+
+<div class="ov" id="dig" hidden>
+  <div class="top">
+    <button class="hb" data-close aria-label="Назад">‹</button>
+    <div class="ttl"><div class="nm">Цифры штрихкода</div></div>
+  </div>
+  <div class="disp" id="dDisp" style="margin-top:10px"></div>
+  <div class="pad" id="dPad"></div>
+  <div class="sv"><button class="big green" id="dOk">Готово</button></div>
+</div>
+
+<div class="dlgw" id="dlg" hidden><div class="dlg"><p id="dlgT"></p><div id="dlgX"></div><div class="bb" id="dlgB"></div></div></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const KEY = 'pereschet1';
+const AB = window.AndroidBridge || null;   // есть внутри APK: сканер zxing, «Сохранить», «Переслать»
+let S; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
+S.counts = S.counts || {}; S.bcs = S.bcs || {}; S.log = S.log || []; S.who = S.who || ''; S.notes = S.notes || {}; S.extra = S.extra || [];
+// откуда брать свежий список: в APK — адрес сайта из сборки, на сайте — тот же сайт
+const ONLINE = AB && AB.onlineBase ? AB.onlineBase() : '';
+const APPV = (document.querySelector('meta[name=app-version]') || {}).content || '';
+function store() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Память телефона заполнена'); } }
+
+let CAT = null, BY = {}, BC = {}, ZN = {}, ZORD = {}, TASKS = [], NEWS = [];
+let curZone = null, pendingBc = null, cur = null, expr = '', scanMode = null, searching = false;
+
+/* ---------- helpers ---------- */
+const norm = s => String(s).toLowerCase().replace(/ё/g, 'е').replace(/[×х]/g, 'x');
+const fmt = q => (Math.round(q * 1000) / 1000).toString().replace('.', ',');
+const isInternal = b => b.length === 13 && b[0] === '2';
+// фото: в APK — из APK или из интернета с запасом в памяти телефона (это делает сама обёртка), на сайте — с сайта
+const phUrl = it => (ONLINE || '') + 'ph/' + it.id + '.jpg?' + it.ph;
+const title = it => it.s || it.n;
+const pad2 = n => String(n).padStart(2, '0');
+function localStr(iso) { const d = new Date(iso); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; }
+function shortWhen(iso) {
+  const d = new Date(iso), t = new Date(), hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return d.toDateString() === t.toDateString() ? hm : `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)} ${hm}`;
+}
+function eanOk(s) {
+  if (!/^\d+$/.test(s)) return false;
+  const d = s.split('').map(Number), c = d.pop(); let sum = 0;
+  d.reverse().forEach((x, i) => sum += x * (i % 2 ? 1 : 3));
+  return (10 - sum % 10) % 10 === c;
+}
+function validCode(s) {
+  if (!s || s.length < 4 || s.length > 40) return false;
+  if (/^\d+$/.test(s) && [8, 12, 13, 14].includes(s.length)) return eanOk(s);
+  return true;
+}
+let toastT;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2000); }
+let AC;
+function beep() {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.frequency.value = 1300; g.gain.value = .18; o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + .12);
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate(80);
+}
+
+/* ---------- back button: every overlay is a history layer ---------- */
+const layers = []; let after = null;
+function pushLayer(close) { layers.push(close); history.pushState({n: layers.length}, ''); }
+function back(fn) { after = fn || null; if (layers.length) history.back(); else if (after) { const f = after; after = null; f(); } }
+addEventListener('popstate', () => { const c = layers.pop(); if (c) c(); const f = after; after = null; if (f) f(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-close]')) back(); });
+window.appBack = () => { if (!layers.length) return false; back(); return true; };   // кнопка «Назад» Android в APK
+
+/* ---------- catalog ---------- */
+// Список: из APK/сайта и из кэша (последний скачанный) — берём новее; потом в фоне спрашиваем интернет.
+async function cacheGet() { try { const r = await (await caches.open('pereschet-data')).match('catalog.json'); return r ? await r.json() : null; } catch (e) { return null; } }
+async function cachePut(cat) { try { await (await caches.open('pereschet-data')).put('catalog.json', new Response(JSON.stringify(cat), {headers: {'Content-Type': 'application/json'}})); } catch (e) {} }
+async function loadCatalog() {
+  let a = null;
+  try { const r = await fetch('catalog.json', {cache: 'no-cache'}); if (r.ok) a = await r.json(); } catch (e) {}
+  const b = await cacheGet();
+  const cat = !a ? b : !b ? a : (b.v > a.v ? b : a);
+  if (!cat) { $('#main').innerHTML = '<p class="empty">Нет списка товаров. Нужен интернет.</p>'; return false; }
+  if (cat === a && !AB) cachePut(a);
+  CAT = cat; index(); return true;
+}
+let refreshing = false;
+async function refreshOnline(manual) {
+  if (refreshing) return; refreshing = true;
+  try {
+    const r = await fetch((ONLINE || '') + 'catalog.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status);
+    const cat = await r.json();
+    S.lastOnline = new Date().toISOString(); store();
+    if (CAT && cat.v <= CAT.v) { if (manual) toast('Список свежий'); return; }
+    const old = new Set(CAT ? CAT.items.map(i => i.id) : []), added = cat.items.filter(i => !old.has(i.id)).length;
+    await cachePut(cat); CAT = cat; index();
+    if (!cur && $('#scan').hidden) render();
+    toast(added ? `Новых товаров: ${added}` : 'Список обновлён');
+  } catch (e) { if (manual) toast('Нет связи с интернетом'); }
+  finally { refreshing = false; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && CAT && (!S.lastOnline || Date.now() - new Date(S.lastOnline) > 5 * 60e3)) refreshOnline(false);
+});
+function index() {
+  BY = {}; BC = {}; ZN = {}; ZORD = {};
+  CAT.zones.forEach(([z, t], i) => { ZN[z] = {z, t, items: []}; ZORD[z] = i; });
+  for (const it of CAT.items) {
+    BY[it.id] = it;
+    (ZN[it.z] || (ZN[it.z] = {z: it.z, t: it.z, items: []})).items.push(it);
+    it.b.forEach(b => { BC[b] = it.id; });
+    it.h = norm([it.s || '', it.n, it.a, it.c, ...it.b].join(' '));
+  }
+  for (const id in S.bcs) S.bcs[id].forEach(b => { if (!BC[b]) BC[b] = id; });
+  TASKS = (CAT.tasks || []).filter(t => BY[t.id]);
+  NEWS = CAT.items.filter(i => i.nw).sort((a, b) => b.nw.localeCompare(a.nw));
+  ZN['!task'] = {z: '!task', t: 'Найти', items: TASKS.map(t => BY[t.id])};
+  ZN['!new'] = {z: '!new', t: 'Новые товары', items: NEWS};
+}
+const taskDone = t => { const c = S.counts[t.id]; return !!c && localStr(c.t).slice(0, 10) >= t.since; };
+
+/* ---------- lists ---------- */
+function banner() { return pendingBc ? `<div class="banner"><span>Штрихкод ${esc(pendingBc)} → выберите товар</span><button id="bnX">✕</button></div>` : ''; }
+function render() {
+  if (!CAT) return;
+  const q = $('#q').value.trim();
+  document.body.classList.toggle('deep', !!q || !!curZone);
+  if (q) return renderSearch(q);
+  if (curZone) return renderZone(curZone);
+  renderZones();
+}
+function tileHtml(z, code, title, n, total, cls) {
+  return `<button class="tile ${cls || ''}${!cls && n && n === total ? ' full' : ''}" data-z="${esc(z)}"><span class="tt"><span class="zc">${esc(code)}</span><b>${esc(title)}</b><span class="cnt">${n} / ${total}</span></span>${total ? `<span class="bar"><i style="width:${n * 100 / total}%"></i></span>` : ''}</button>`;
+}
+function renderZones() {
+  let h = '';
+  if (TASKS.length) h += tileHtml('!task', '★', 'Найти', TASKS.filter(taskDone).length, TASKS.length, 'task');
+  if (NEWS.length) h += tileHtml('!new', '●', 'Новые товары', NEWS.filter(i => S.counts[i.id]).length, NEWS.length, 'newz');
+  if (S.extra.length) h += `<button class="tile xtra" data-z="!extra"><span class="tt"><span class="zc">＋</span><b>Нет в списке</b><span class="cnt">${S.extra.length}</span></span></button>`;
+  h += CAT.zones.map(([z, t]) => { const its = ZN[z].items; return tileHtml(z, z, t, its.filter(i => S.counts[i.id]).length, its.length); }).join('');
+  $('#main').innerHTML = banner() + '<div class="tiles">' + h + '</div>';
+}
+function renderZone(z) {
+  if (z === '!extra') return renderExtras();
+  const Z = ZN[z]; if (!Z) { curZone = null; return renderZones(); }
+  const virt = z[0] === '!';
+  let h = `<h2>${virt ? '' : esc(Z.z) + ' '}${esc(Z.t)}</h2>`, k = null; const ps = Z.items.some(i => i.ph);
+  const why = {}; TASKS.forEach(t => { why[t.id] = t.why; });
+  for (const it of Z.items) {
+    const kk = z === '!new' ? it.nw.slice(8, 10) + '.' + it.nw.slice(5, 7) : virt ? null : it.k;
+    if (kk && kk !== k) { k = kk; h += `<h3>${esc(k)}</h3>`; }
+    h += rowHtml(it, virt, z === '!task' ? why[it.id] : '', ps);
+  }
+  $('#main').innerHTML = banner() + h;
+}
+function renderExtras() {
+  $('#main').innerHTML = '<h2>Нет в списке</h2>' + S.extra.map(x => `<button class="row done" data-x="${x.k}"><span class="t"><span class="nm">${esc(x.n)}</span>${x.b ? `<span class="ar">${esc(x.b)}</span>` : ''}</span>${x.q != null ? `<span class="q">${fmt(x.q)}</span>` : ''}</button>`).join('') +
+    '<button class="row addx" id="addX">＋ Добавить</button>';
+}
+function renderSearch(q) {
+  const words = norm(q).split(/\s+/).filter(Boolean), res = [];
+  for (const it of CAT.items) if (words.every(w => it.h.includes(w))) { res.push(it); if (res.length >= 150) break; }
+  $('#main').innerHTML = banner() + (res.length ? res.map(it => rowHtml(it, true, '', res.some(i => i.ph))).join('') : '<p class="empty">Ничего не найдено</p>') + '<button class="row addx" id="addX">＋ Нет в списке</button>';
+}
+function rowHtml(it, zone, sub, ps) {
+  const c = S.counts[it.id], nb = (S.bcs[it.id] || []).length, note = S.notes[it.id];
+  const tag = (note ? '<span class="tag nt">📝</span>' : '') + (nb ? '<span class="tag new">ШК ✓</span>' : it.f ? '' : '<span class="tag no">нет ШК</span>');
+  const q = c ? (c.e === 'нет' ? '<span class="q">нет</span>' : `<span class="q">${fmt(c.q)}<small> ${esc(it.u)}</small></span>`) : '';
+  const ar = [it.a, sub].filter(Boolean).join(' · ');
+  const ph = it.ph ? `<img class="ph" loading="lazy" alt="" src="${phUrl(it)}" onerror="this.style.visibility='hidden'">` : ps ? '<span class="ph"></span>' : '';
+  return `<button class="row${c ? ' done' : ''}" data-id="${it.id}"${zone ? ' data-zone="1"' : ''}${sub ? ` data-sub="${esc(sub)}"` : ''}${ps ? ' data-ps="1"' : ''}>${ph}<span class="t"><span class="nm${it.s ? ' s' : ''}">${zone ? `<span class="zt">${esc(it.z)}</span>` : ''}${esc(title(it))}</span>${ar ? `<span class="ar">${esc(ar)}</span>` : ''}</span>${tag}${q}</button>`;
+}
+function updateRow(id) {
+  const el = document.querySelector(`.row[data-id="${id}"]`);
+  if (el && BY[id]) el.outerHTML = rowHtml(BY[id], !!el.dataset.zone, el.dataset.sub || '', !!el.dataset.ps);
+}
+$('#main').addEventListener('click', e => {
+  if (e.target.closest('#bnX')) { pendingBc = null; render(); return; }
+  if (e.target.closest('#addX')) { editExtra(null, {n: curZone === '!extra' ? '' : $('#q').value.trim(), b: pendingBc || ''}); return; }
+  const x = e.target.closest('[data-x]');
+  if (x) { editExtra(x.dataset.x); return; }
+  const t = e.target.closest('.tile');
+  if (t) { openZone(t.dataset.z); return; }
+  const r = e.target.closest('.row');
+  if (r) {
+    const id = r.dataset.id;
+    if (pendingBc) { const code = pendingBc; pendingBc = null; addBc(id, code); toast('Штрихкод добавлен'); render(); }
+    openSheet(id);
+  }
+});
+function openZone(z) {
+  curZone = z; render(); scrollTo(0, 0);
+  pushLayer(() => { curZone = null; render(); scrollTo(0, 0); });
+}
+let qT;
+$('#q').addEventListener('input', () => {
+  const q = $('#q').value.trim();
+  if (q && !searching) { searching = true; pushLayer(() => { searching = false; $('#q').value = ''; $('#q').blur(); render(); }); }
+  if (!q && searching) { back(); return; }
+  clearTimeout(qT); qT = setTimeout(render, 120);
+});
+$('#q').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = $('#q').value.trim();
+  if (/^\d{8,14}$/.test(v) && validCode(v)) { e.preventDefault(); kb = ''; back(() => { scanMode = {kind: 'find'}; handleCode(v); }); }
+  else $('#q').blur();
+});
+$('#back').onclick = () => back();
+
+/* ---------- count sheet ---------- */
+const KEYS = ['7', '8', '9', '⌫', '4', '5', '6', 'C', '1', '2', '3', '+', ',', '0', 'у', 'к'];
+function openSheet(id) {
+  const it = BY[id]; if (!it) return;
+  cur = it; const c = S.counts[id]; expr = c ? c.e : '';
+  $('#sNm').textContent = title(it);
+  $('#sFull').textContent = it.s ? it.n : ''; $('#sFull').hidden = !it.s;
+  const im = $('#sPh'); im.hidden = !it.ph; im.style.visibility = ''; if (it.ph) { im.onerror = () => { im.style.visibility = 'hidden'; }; im.src = phUrl(it); } else im.removeAttribute('src');
+  $('#sAr').textContent = [it.a, it.c && '№ ' + it.c, it.u].filter(Boolean).join(' · ');
+  $('#sPad').innerHTML = KEYS.map(k => {
+    let dis = false, lab = k, cls = '⌫C+'.includes(k) ? ' op' : '';
+    if (k === ',') dis = !(it.d || it.g);
+    if (k === 'у') { dis = !it.p; lab = it.p ? `уп ×${fmt(it.p)}` : 'уп'; cls += ' sm'; }
+    if (k === 'к') { dis = !it.g; lab = 'кг'; cls += ' sm'; }
+    return `<button class="key${cls}" data-k="${k}"${dis ? ' disabled' : ''}>${lab}</button>`;
+  }).join('');
+  drawBcs(); drawDisp();
+  $('#sheet').hidden = false; document.body.classList.add('lock');
+  pushLayer(closeSheet);
+}
+function closeSheet() { $('#sheet').hidden = true; document.body.classList.remove('lock'); if (cur) updateRow(cur.id); cur = null; if (!curZone && !$('#q').value.trim()) render(); }
+function evalE(it, e) {
+  if (!e) return {q: null};
+  if (e === 'нет') return {q: 0};
+  let q = 0;
+  for (const t of e.split('+')) {
+    const m = /^(\d+(?:,\d+)?)([ук])?$/.exec(t);
+    if (!m) return {err: ' '};
+    let x = parseFloat(m[1].replace(',', '.'));
+    if (m[2] === 'у') x *= it.p; else if (m[2] === 'к') x = Math.round(x * 1000 / it.g);
+    q += x;
+  }
+  q = Math.round(q * 1000) / 1000;
+  if (!it.d && q !== Math.floor(q)) return {q, err: 'Только целое число'};
+  return {q};
+}
+const pretty = e => e.replace(/у/g, ' уп').replace(/к/g, ' кг').replace(/\+/g, ' + ');
+function drawDisp() {
+  const it = cur, {q, err} = evalE(it, expr), c = S.counts[it.id];
+  const simple = /^\d+(,\d+)?$/.test(expr);
+  let h = '';
+  if (expr === 'нет') h += '<div class="tot">Нет</div>';
+  if (expr && !simple && expr !== 'нет') h += `<div class="ex">${esc(pretty(expr))}</div>`;
+  if (!expr) h += `<div class="tot" style="color:#bbb">0 <small>${esc(it.u)}</small></div>`;
+  else if (expr !== 'нет' && q != null && (!err || err === 'Только целое число')) h += `<div class="tot">${simple ? '' : '= '}${simple ? esc(expr) : fmt(q)} <small>${esc(it.u)}</small></div>`;
+  if (err && err.trim()) h += `<div class="err">${err}</div>`;
+  if (c) h += `<div class="when">сохранено ${shortWhen(c.t)}</div>`;
+  $('#sDisp').innerHTML = h;
+  const b = $('#sSave');
+  if (!expr && c) { b.textContent = 'Убрать'; b.className = 'big warn'; b.disabled = false; }
+  else { b.textContent = 'Сохранить'; b.className = 'big green'; b.disabled = !expr || !!err; }
+}
+function press(k) {
+  if (expr === 'нет') expr = '';
+  const it = cur, i = expr.lastIndexOf('+'), term = expr.slice(i + 1), last = expr.slice(-1);
+  if (/\d/.test(k)) {
+    if (last === 'у' || last === 'к') expr += '+';
+    const t = expr.slice(expr.lastIndexOf('+') + 1);
+    if (t === '0') expr = expr.slice(0, -1);
+    if (t.replace(',', '').length >= 7) return;
+    expr += k;
+  } else if (k === ',') {
+    if (!(it.d || it.g) || term.includes(',') || /[ук]$/.test(term)) return;
+    expr += term ? ',' : '0,';
+  } else if (k === '+') {
+    if (!expr || last === '+' || last === ',') return;
+    expr += '+';
+  } else if (k === 'у') {
+    if (!it.p || /[ук,]/.test(term)) return;
+    if (last === 'у' || last === 'к') expr += '+';
+    expr += (term && !/[ук]$/.test(term) ? '' : '1') + 'у';
+  } else if (k === 'к') {
+    if (!it.g || !term || /[ук]$/.test(term) || last === ',') return;
+    expr += 'к';
+  } else if (k === '⌫') expr = expr.slice(0, -1);
+  else if (k === 'C') expr = '';
+  drawDisp();
+}
+$('#sPad').addEventListener('click', e => { const b = e.target.closest('.key'); if (b && !b.disabled) press(b.dataset.k); });
+function saveExpr() {
+  const it = cur, c = S.counts[it.id];
+  if (!expr) {
+    if (c) { delete S.counts[it.id]; S.log.push([it.id, '', null, new Date().toISOString()]); store(); toast('Убрано'); }
+    back(); return;
+  }
+  const {q, err} = evalE(it, expr);
+  if (err || q == null) return;
+  if (c && c.e === expr) { back(); return; }
+  const t = new Date().toISOString();
+  S.counts[it.id] = {e: expr, q, t, n: it.n, a: it.a, c: it.c, z: it.z, u: it.u};
+  S.log.push([it.id, expr, q, t]); if (S.log.length > 1500) S.log.splice(0, 500);
+  store(); toast(expr === 'нет' ? 'Отмечено: нет' : `Сохранено: ${fmt(q)} ${it.u}`); back();
+}
+$('#sSave').onclick = saveExpr;
+$('#sNo').onclick = () => { expr = 'нет'; saveExpr(); };
+function drawBcs() {
+  const it = cur, fac = it.b.filter(b => !isInternal(b)), mine = S.bcs[it.id] || [];
+  $('#sBc').innerHTML = fac.map(b => `<span class="chip">${esc(b)}</span>`).join('') +
+    mine.map(b => `<span class="chip new">${esc(b)}<button data-rm="${esc(b)}" aria-label="Убрать">✕</button></span>`).join('') +
+    `<button class="scanbtn ${fac.length || mine.length ? 'plain' : 'blue'}" id="sScan">📷 Штрихкод</button>` +
+    (S.notes[it.id] ? `<button class="act on" id="sNote">📝 ${esc(S.notes[it.id].x)}</button>` : '<button class="act" id="sNote">📝 Заметка</button>');
+}
+$('#sBc').addEventListener('click', async e => {
+  if (e.target.closest('#sScan')) { openScanner({kind: 'attach', id: cur.id}); return; }
+  if (e.target.closest('#sNote')) { editNote(cur.id); return; }
+  const rm = e.target.closest('[data-rm]');
+  if (rm) {
+    const code = rm.dataset.rm, id = cur.id;
+    if (await ask(`Убрать штрихкод ${code}?`, ['Отмена', 'Убрать'], '', 0) === 1) {
+      S.bcs[id] = (S.bcs[id] || []).filter(b => b !== code); if (!S.bcs[id].length) delete S.bcs[id];
+      if (BC[code] === id) delete BC[code];
+      store(); if (cur && cur.id === id) drawBcs();
+    }
+  }
+});
+function addBc(id, code) {
+  const l = S.bcs[id] || (S.bcs[id] = []);
+  if (!l.includes(code)) l.push(code);
+  if (!BC[code]) BC[code] = id;
+  S.log.push([id, 'ШК', code, new Date().toISOString()]);
+  store(); updateRow(id); if (cur && cur.id === id) drawBcs();
+}
+async function attachFlow(id, code) {
+  const it = BY[id];
+  if (it.b.includes(code) || (S.bcs[id] || []).includes(code)) { toast('Этот штрихкод уже есть'); return; }
+  const other = BC[code];
+  if (other && other !== id) {
+    const o = BY[other] ? title(BY[other]) : 'другой товар';
+    if (await ask(`Этот штрихкод уже у товара:\n${o}`, ['Отмена', 'Всё равно добавить'], '', 0) !== 1) return;
+  }
+  addBc(id, code); toast('Штрихкод добавлен');
+}
+
+async function editNote(id) {
+  const old = S.notes[id];
+  const chips = (CAT.notes || []).map(n => `<button class="nchip" data-note="${esc(n)}">${esc(n)}</button>`).join('');
+  $('#dlgX').onclick = e => { const c = e.target.closest('[data-note]'); if (c) { $('#noteIn').value = c.dataset.note; $('#dlgB button:last-child').click(); } };
+  const r = await ask('Заметка', old ? ['Убрать', 'Готово'] : ['Готово'], `<div class="nchips">${chips}</div><input id="noteIn" maxlength="200" value="${esc(old ? old.x : '')}" placeholder="Своя заметка" autocomplete="off">`);
+  $('#dlgX').onclick = null;
+  if (r === 0 && old) delete S.notes[id];
+  else if (r && typeof r === 'object') { const x = r.val.trim(); if (x) S.notes[id] = {x, t: new Date().toISOString()}; else delete S.notes[id]; }
+  else return;
+  store(); updateRow(id); if (cur && cur.id === id) drawBcs();
+}
+
+/* ---------- товара нет в МойСклад ---------- */
+async function editExtra(k, preset) {
+  let x = k ? S.extra.find(e => e.k === k) : null;
+  const v = x || {n: (preset && preset.n) || '', q: null, b: (preset && preset.b) || ''};
+  const r = await ask('Нет в списке', x ? ['Удалить', 'Готово'] : ['Готово'],
+    `<input id="exN" maxlength="120" placeholder="Название" value="${esc(v.n)}" autocomplete="off"><input id="exQ" inputmode="decimal" placeholder="Сколько" value="${v.q == null ? '' : fmt(v.q)}" autocomplete="off">${v.b ? `<div class="info">Штрихкод ${esc(v.b)}</div>` : ''}`);
+  if (r === 0 && x) { S.extra = S.extra.filter(e => e !== x); store(); render(); toast('Удалено'); return; }
+  if (!r || typeof r !== 'object') return;
+  const name = r.vals[0].trim(), qs = r.vals[1].trim().replace(',', '.');
+  if (!name) { toast('Нужно название'); return; }
+  const q = qs === '' ? null : Number(qs);
+  if (q != null && !(q >= 0)) { toast('Количество — числом'); return; }
+  if (!x) { x = {k: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), b: v.b}; S.extra.push(x); }
+  Object.assign(x, {n: name, q, t: new Date().toISOString()});
+  if (pendingBc && x.b === pendingBc) pendingBc = null;
+  store(); render(); toast('Записано');
+}
+
+/* ---------- scanner ---------- */
+let stream = null, det = null, scanT = null, lastRead = null, reads = 0;
+async function openScanner(mode) {
+  scanMode = mode;
+  $('#scTitle').textContent = mode.kind === 'attach' ? title(BY[mode.id]) : '';
+  $('#scMsg').textContent = ''; $('#scTorch').hidden = true; $('#scTorch').classList.remove('on');
+  $('#scan').hidden = false; document.body.classList.add('lock');
+  pushLayer(closeScanner);
+  const noCam = () => { $('#scMsg').textContent = 'Камера здесь не читает штрихкоды. Нажмите «Цифры».'; };
+  try {
+    det = null;
+    if ('BarcodeDetector' in window) {
+      const sup = await BarcodeDetector.getSupportedFormats();
+      const fm = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'codabar'].filter(f => sup.includes(f));
+      if (fm.length) det = new BarcodeDetector({formats: fm});
+    }
+    if (!det && !AB) { noCam(); return; }
+    const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
+    if ($('#scan').hidden) { s.getTracks().forEach(t => t.stop()); return; }
+    stream = s;
+    const v = $('#vid'); v.srcObject = stream; await v.play();
+    const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
+    if (cap.focusMode && cap.focusMode.includes('continuous')) tr.applyConstraints({advanced: [{focusMode: 'continuous'}]}).catch(() => {});
+    $('#scTorch').hidden = !cap.torch;
+    tick();
+  } catch (e) { $('#scMsg').textContent = 'Нет доступа к камере'; }
+}
+async function tick() {
+  if (!stream) return;
+  const v = $('#vid');
+  if (v.readyState >= 2) {
+    try {
+      let code;
+      if (det) code = (await det.detect(v)).map(x => (x.rawValue || '').trim()).find(validCode);
+      if (!code && AB) code = abDecode(v);   // в APK: zxing подстраховывает встроенный детектор
+      if (code) {
+        if (code === lastRead) { if (++reads >= 2) { beep(); stopStream(); back(() => handleCode(code)); return; } }
+        else { lastRead = code; reads = 1; }
+      }
+    } catch (e) {}
+  }
+  if (stream) scanT = setTimeout(tick, det ? 100 : 40);
+}
+const cv = document.createElement('canvas');
+function abDecode(v) {
+  // середина кадра (там, где рамка) -> JPEG -> zxing в APK
+  const w = v.videoWidth, h = v.videoHeight; if (!w || !h) return null;
+  const bh = Math.round(h * (w < h ? 0.3 : 0.5)), y = Math.round((h - bh) / 2), k = Math.min(1, 1000 / w);
+  cv.width = Math.round(w * k); cv.height = Math.round(bh * k);
+  cv.getContext('2d').drawImage(v, 0, y, w, bh, 0, 0, cv.width, cv.height);
+  const r = (AB.decode(cv.toDataURL('image/jpeg', 0.85)) || '').trim();
+  return validCode(r) ? r : null;
+}
+function stopStream() { clearTimeout(scanT); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } lastRead = null; reads = 0; }
+function closeScanner() { stopStream(); $('#vid').srcObject = null; $('#scan').hidden = true; if ($('#sheet').hidden) document.body.classList.remove('lock'); }
+$('#scTorch').onclick = () => {
+  if (!stream) return; const b = $('#scTorch'), on = !b.classList.contains('on');
+  stream.getVideoTracks()[0].applyConstraints({advanced: [{torch: on}]}).then(() => b.classList.toggle('on', on)).catch(() => {});
+};
+$('#fScan').onclick = () => openScanner({kind: 'find'});
+function handleCode(code) {
+  const m = scanMode || {kind: 'find'}; scanMode = null;
+  if (m.kind === 'attach') return attachFlow(m.id, code);
+  if (BC[code]) { if (pendingBc) { pendingBc = null; render(); } return openSheet(BC[code]); }
+  notFound(code);
+}
+async function notFound(code) {
+  const i = await ask(`Штрихкод ${code}\nне найден`, ['Отмена', 'Нет в списке', 'Найти товар']);
+  if (i === 1) editExtra(null, {b: code});
+  if (i === 2) { pendingBc = code; render(); scrollTo(0, 0); $('#q').focus(); }
+}
+
+/* ---------- manual digits ---------- */
+let dig = '';
+const DKEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫'];
+$('#dPad').style.gridTemplateColumns = 'repeat(3,1fr)';
+$('#dPad').innerHTML = DKEYS.map(k => `<button class="key${'⌫C'.includes(k) ? ' op' : ''}" data-k="${k}">${k}</button>`).join('');
+function drawDig() { $('#dDisp').innerHTML = `<div class="tot" style="font-size:34px;letter-spacing:.04em">${dig ? esc(dig) : '<span style="color:#bbb">0000000000000</span>'}</div>`; $('#dOk').disabled = dig.length < 6; }
+$('#scDigits').onclick = () => {
+  stopStream(); $('#scan').hidden = true;
+  layers[layers.length - 1] = () => { $('#dig').hidden = true; if ($('#sheet').hidden) document.body.classList.remove('lock'); };
+  dig = ''; drawDig(); $('#dig').hidden = false;
+};
+$('#dPad').addEventListener('click', e => {
+  const b = e.target.closest('.key'); if (!b) return; const k = b.dataset.k;
+  if (k === '⌫') dig = dig.slice(0, -1); else if (k === 'C') dig = ''; else if (dig.length < 14) dig += k;
+  drawDig();
+});
+$('#dOk').onclick = async () => {
+  if (!validCode(dig)) { await ask('Цифры не сходятся. Проверьте штрихкод.', ['Исправить']); return; }
+  const code = dig; back(() => handleCode(code));
+};
+
+/* ---------- hardware scanner (keyboard) ---------- */
+let kb = '', kbT0 = 0, kbT = 0;
+addEventListener('keydown', e => {
+  if (e.target === $('#q') || (e.target.tagName === 'INPUT')) return;
+  if (!$('#dig').hidden && $('#dlg').hidden) {
+    if (/^\d$/.test(e.key) && dig.length < 14) dig += e.key;
+    else if (e.key === 'Backspace') dig = dig.slice(0, -1);
+    else if (e.key === 'Enter') { e.preventDefault(); if (!$('#dOk').disabled) $('#dOk').click(); return; }
+    drawDig(); return;
+  }
+  const now = performance.now();
+  if (e.key === 'Enter') {
+    const code = kb, fast = code.length >= 6 && (now - kbT0) / code.length < 40; kb = '';
+    if (fast && validCode(code)) { e.preventDefault(); wedge(code); }
+    return;
+  }
+  if (e.key.length === 1) { if (now - kbT > 80) { kb = ''; kbT0 = now; } kb += e.key; kbT = now; }
+});
+async function wedge(code) {
+  beep();
+  if (!$('#dlg').hidden || !$('#scan').hidden || !$('#dig').hidden) return;
+  if (cur) {
+    const id = cur.id;
+    if (cur.b.includes(code) || (S.bcs[id] || []).includes(code)) { toast('Штрихкод этого товара'); return; }
+    if (BC[code]) { const other = BC[code]; back(() => openSheet(other)); return; }
+    if (await ask(`Добавить штрихкод ${code}\nк этому товару?`, ['Нет', 'Да']) === 1) { addBc(id, code); toast('Штрихкод добавлен'); }
+    return;
+  }
+  scanMode = {kind: 'find'}; handleCode(code);
+}
+
+/* ---------- dialogs ---------- */
+function ask(text, btns, extra, pri) {
+  if (pri == null) pri = btns.length - 1;
+  return new Promise(res => {
+    let done = false;
+    $('#dlgT').textContent = text; $('#dlgX').innerHTML = extra || '';
+    $('#dlgB').innerHTML = btns.map((b, i) => `<button class="big ${i === pri ? 'blue' : 'plain'}" data-i="${i}">${esc(b)}</button>`).join('');
+    $('#dlg').hidden = false;
+    pushLayer(() => { $('#dlg').hidden = true; if (!done) { done = true; res(null); } });
+    $('#dlgB').onclick = e => {
+      const b = e.target.closest('button'); if (!b || done) return;
+      done = true; const i = +b.dataset.i, vals = [...document.querySelectorAll('#dlgX input')].map(x => x.value);
+      back(() => res(vals.length && i === btns.length - 1 ? {i, val: vals[0], vals} : i));
+    };
+  });
+}
+async function askWho(first) {
+  const r = await ask('Кто считает?', first ? ['Готово'] : ['Отмена', 'Готово'], `<input id="whoIn" maxlength="30" value="${esc(S.who)}" autocomplete="off">`);
+  if (r && r.val !== undefined && r.val.trim()) { S.who = r.val.trim(); store(); }
+  if (!S.who) return askWho(true);
+}
+
+/* ---------- menu ---------- */
+$('#menu').onclick = async () => {
+  const n = Object.keys(S.counts).length, m = Object.values(S.bcs).reduce((a, l) => a + l.length, 0);
+  const info = `<div class="info">Посчитано: ${n} · новых штрихкодов: ${m}\nСписок товаров от ${esc(CAT ? CAT.v : '—')}${S.lastOnline ? ' · проверено ' + shortWhen(S.lastOnline) : ''}${S.lastExport ? '\nЭкспорт ' + shortWhen(S.lastExport) : ''}\nВерсия ${esc(APPV)}${AB && AB.appVersion ? ' · ' + esc(AB.appVersion()) : ''}</div>`;
+  const items = ['Кто считает', 'Обновить список', 'Очистить всё', 'Закрыть'];
+  const pick = items[await ask(S.who || 'Меню', items, info)];
+  if (pick === 'Кто считает') askWho(false);
+  if (pick === 'Обновить список') refreshOnline(true);
+  if (pick === 'Очистить всё' && await ask('Удалить с телефона все подсчёты и новые штрихкоды? Это не отменить.', ['Отмена', 'Удалить'], '', 0) === 1) {
+    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; store(); index(); render(); toast('Очищено');
+  }
+};
+
+/* ---------- export ---------- */
+function csvCell(v) { v = String(v ?? ''); return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+$('#fSend').onclick = async () => {
+  const ids = [...new Set([...Object.keys(S.counts), ...Object.keys(S.bcs).filter(id => S.bcs[id].length), ...Object.keys(S.notes)])];
+  if (!ids.length && !S.extra.length) { toast('Пока ничего не посчитано'); return; }
+  const rec = id => { const it = BY[id] || {}, c = S.counts[id] || {}; return {it, c, z: it.z || c.z || '', n: it.n || c.n || ''}; };
+  ids.sort((a, b) => { const A = rec(a), B = rec(b); return (ZORD[A.z] ?? 99) - (ZORD[B.z] ?? 99) || A.n.localeCompare(B.n, 'ru'); });
+  const head = ['Зона', 'Код', 'Артикул', 'Товар', 'Количество', 'Ед', 'Как посчитано', 'Время подсчёта', 'Новый штрихкод', 'Заметка', 'Кто', 'id', 'utc'];
+  const rows = ids.map(id => {
+    const {it, c, z, n} = rec(id);
+    return [z, it.c || c.c, it.a || c.a, n, c.q == null ? '' : fmt(c.q), it.u || c.u, c.e && !/^\d+(,\d+)?$/.test(c.e) ? pretty(c.e) : '', c.t ? localStr(c.t) : '', (S.bcs[id] || []).join(' '), S.notes[id] ? S.notes[id].x : '', S.who, id, c.t || ''];
+  }).concat(S.extra.map(x => ['+', '', '', x.n, x.q == null ? '' : fmt(x.q), '', 'нет в списке', localStr(x.t), x.b || '', '', S.who, '', x.t]));
+  const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
+  const d = new Date(), name = `Пересчёт ${S.who} ${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}-${pad2(d.getMinutes())}.csv`.replace(/[\\/:*?"<>|]/g, '');
+  const file = new File([csv], name, {type: 'text/csv'});
+  const n = rows.length, w = n % 10 === 1 && n % 100 !== 11 ? 'товар' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'товара' : 'товаров';
+  const k = await ask(`Экспорт: ${n} ${w}`, ['Сохранить', 'Переслать']);
+  if (k == null) return;
+  const download = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  if (k === 0) { if (AB) AB.save(name, csv); else { download(); toast('Сохранено'); } }
+  else if (AB) AB.share(name, csv);
+  else if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file], title: name}); } catch (e) { if (e.name === 'AbortError') return; download(); }
+  } else download();
+  S.lastExport = new Date().toISOString(); store();
+};
+
+/* ---------- start ---------- */
+(async () => {
+  if (!AB && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if (await loadCatalog()) render();
+  if (AB && AB.booted) AB.booted(APPV);   // APK: экран загрузился — обновление экрана годное
+  if (!S.who) askWho(true);
+  refreshOnline(false);
+})();
+</script>
+</body>
+</html>
