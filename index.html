@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1d6b3a">
-<meta name="app-version" content="5">
+<meta name="app-version" content="6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -50,6 +50,13 @@ h2{margin:4px 4px 6px;font-size:23px}
 h3{position:sticky;top:72px;z-index:2;margin:0;padding:12px 6px 6px;background:var(--bg);font-size:15px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
 .row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 8px;min-height:66px}
 .row.done{background:var(--okbg);border-color:var(--okline)}
+.row.need{border-left:7px solid var(--red)}
+.row.skip{background:#ecebe6}
+.tag.sk{background:#dcdad2;color:#555}
+.needb{margin:10px;padding:16px 12px 12px;border-radius:14px;background:var(--redbg);border:2px solid var(--red);display:flex;flex-direction:column;gap:12px}
+.needb b{color:var(--red);font-size:23px;text-align:center}
+.needb .bb{display:flex;gap:10px}
+#sheet .sv{margin-top:auto}
 .row .t{flex:1;min-width:0}
 .row .nm{display:block}
 .row .ar{display:block;color:var(--mute);font-size:15px;margin-top:2px}
@@ -142,6 +149,7 @@ h3{position:sticky;top:72px;z-index:2;margin:0;padding:12px 6px 6px;background:v
     <img class="ph" id="sPh" alt="" hidden>
   </div>
   <div class="bcs" id="sBc"></div>
+  <div class="needb" id="sNeed" hidden><b id="sNeedT">Нет штрихкода</b><div class="bb"><button class="big blue" id="nScan">📷 Штрихкод</button><button class="big plain" id="nNone">На коробке нет</button></div></div>
   <div class="disp" id="sDisp"></div>
   <div class="pad" id="sPad"></div>
   <div class="sv"><button class="big plain no" id="sNo">Нет</button><button class="big green" id="sSave">Сохранить</button></div>
@@ -196,7 +204,7 @@ const KEY = 'pereschet1';
 const AB = window.AndroidBridge || null;   // есть внутри APK: сканер, «Сохранить», «Переслать»
 const NATIVE = !!(AB && typeof AB.scan === 'function');   // новый APK: свой сканер с автофокусом и фото товара
 let S; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
-S.counts = S.counts || {}; S.bcs = S.bcs || {}; S.log = S.log || []; S.who = S.who || ''; S.notes = S.notes || {}; S.extra = S.extra || [];
+S.counts = S.counts || {}; S.bcs = S.bcs || {}; S.log = S.log || []; S.who = S.who || ''; S.notes = S.notes || {}; S.extra = S.extra || []; S.nobc = S.nobc || {};
 // откуда брать свежий список: в APK — адрес сайта из сборки, на сайте — тот же сайт
 const ONLINE = AB && AB.onlineBase ? AB.onlineBase() : '';
 const APPV = (document.querySelector('meta[name=app-version]') || {}).content || '';
@@ -213,6 +221,8 @@ const isInternal = b => b.length === 13 && b[0] === '2';
 // фото: в APK — из APK или из интернета с запасом в памяти телефона (это делает сама обёртка), на сайте — с сайта
 const phUrl = it => (ONLINE || '') + 'ph/' + it.id + '.jpg?' + it.ph;
 const title = it => it.s || it.n;
+const hasBc = it => !!(it.f || (S.bcs[it.id] || []).length);   // заводской штрихкод в МойСклад или снятый на пересчёте
+const handled = it => !!(S.counts[it.id] || S.nobc[it.id]);      // посчитан или «на коробке нет» — зона не ждёт
 const pad2 = n => String(n).padStart(2, '0');
 function localStr(iso) { const d = new Date(iso); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; }
 function shortWhen(iso) {
@@ -317,7 +327,7 @@ function renderZones() {
   if (TASKS.length) h += tileHtml('!task', '★', 'Найти', TASKS.filter(taskDone).length, TASKS.length, 'task');
   if (NEWS.length) h += tileHtml('!new', '●', 'Новые товары', NEWS.filter(i => S.counts[i.id]).length, NEWS.length, 'newz');
   h += `<button class="tile xtra" data-z="!extra"><span class="tt"><span class="zc">＋</span><b>Нет в списке</b><span class="cnt">${S.extra.length || ''}</span></span></button>`;
-  h += CAT.zones.map(([z, t]) => { const its = ZN[z].items; return tileHtml(z, z, t, its.filter(i => S.counts[i.id]).length, its.length); }).join('');
+  h += CAT.zones.map(([z, t]) => { const its = ZN[z].items; return tileHtml(z, z, t, its.filter(handled).length, its.length); }).join('');
   $('#main').innerHTML = banner() + '<div class="tiles">' + h + '</div>';
 }
 function renderZone(z) {
@@ -349,11 +359,12 @@ function renderSearch(q) {
 }
 function rowHtml(it, zone, sub, ps) {
   const c = S.counts[it.id], nb = (S.bcs[it.id] || []).length, note = S.notes[it.id];
-  const tag = (note ? '<span class="tag nt">📝</span>' : '') + (nb ? '<span class="tag new">ШК ✓</span>' : it.f ? '' : '<span class="tag no">нет ШК</span>');
+  const skip = !c && !nb && !it.f && !!S.nobc[it.id], need = !c && !hasBc(it) && !skip;
+  const tag = (note ? '<span class="tag nt">📝</span>' : '') + (nb ? '<span class="tag new">ШК ✓</span>' : it.f ? '' : skip ? '<span class="tag sk">без ШК</span>' : '<span class="tag no">нет ШК</span>');
   const q = c ? (c.e === 'нет' ? '<span class="q">нет</span>' : `<span class="q">${fmt(c.q)}<small> ${esc(it.u)}</small></span>`) : '';
   const ar = [it.a, sub].filter(Boolean).join(' · ');
   const ph = it.ph ? `<img class="ph" loading="lazy" alt="" src="${phUrl(it)}" onerror="this.style.visibility='hidden'">` : ps ? '<span class="ph"></span>' : '';
-  return `<button class="row${c ? ' done' : ''}" data-id="${it.id}"${zone ? ' data-zone="1"' : ''}${sub ? ` data-sub="${esc(sub)}"` : ''}${ps ? ' data-ps="1"' : ''}>${ph}<span class="t"><span class="nm${it.s ? ' s' : ''}">${zone ? `<span class="zt">${esc(it.z)}</span>` : ''}${esc(title(it))}</span>${ar ? `<span class="ar">${esc(ar)}</span>` : ''}</span>${tag}${q}</button>`;
+  return `<button class="row${c ? ' done' : skip ? ' skip' : need ? ' need' : ''}" data-id="${it.id}"${zone ? ' data-zone="1"' : ''}${sub ? ` data-sub="${esc(sub)}"` : ''}${ps ? ' data-ps="1"' : ''}>${ph}<span class="t"><span class="nm${it.s ? ' s' : ''}">${zone ? `<span class="zt">${esc(it.z)}</span>` : ''}${esc(title(it))}</span>${ar ? `<span class="ar">${esc(ar)}</span>` : ''}</span>${tag}${q}</button>`;
 }
 function updateRow(id) {
   const el = document.querySelector(`.row[data-id="${id}"]`);
@@ -491,9 +502,23 @@ function drawBcs() {
   const it = cur, fac = it.b.filter(b => !isInternal(b)), mine = S.bcs[it.id] || [];
   $('#sBc').innerHTML = fac.map(b => `<span class="chip">${esc(b)}</span>`).join('') +
     mine.map(b => `<span class="chip new">${esc(b)}<button data-rm="${esc(b)}" aria-label="Убрать">✕</button></span>`).join('') +
-    `<button class="scanbtn ${fac.length || mine.length ? 'plain' : 'blue'}" id="sScan">📷 Штрихкод</button>` +
+    (fac.length || mine.length || S.counts[it.id] ? `<button class="scanbtn plain" id="sScan">📷 Штрихкод</button>` : '') +
     (S.notes[it.id] ? `<button class="act on" id="sNote">📝 ${esc(S.notes[it.id].x)}</button>` : '<button class="act" id="sNote">📝 Заметка</button>');
+  drawNeed();
 }
+// Нет штрихкода и ещё не посчитан: сначала снять код с коробки (без кода товар не пробьют через МойСклад — считать его пока незачем).
+// «На коробке нет» — товар в список «напечатать наклейку», без количества.
+function drawNeed() {
+  const it = cur, need = !hasBc(it) && !S.counts[it.id], marked = !!S.nobc[it.id];
+  $('#sNeed').hidden = !need; $('#sDisp').hidden = need; $('#sPad').hidden = need; $('#sSave').hidden = need;
+  if (need) { $('#sNeedT').textContent = marked ? 'Нет штрихкода на коробке' : 'Нет штрихкода'; $('#nNone').textContent = marked ? 'Отменить' : 'На коробке нет'; }
+}
+$('#nScan').onclick = () => openScanner({kind: 'attach', id: cur.id});
+$('#nNone').onclick = () => {
+  const id = cur.id;
+  if (S.nobc[id]) { delete S.nobc[id]; store(); drawNeed(); return; }
+  S.nobc[id] = {t: new Date().toISOString()}; store(); toast('Отмечено: нет штрихкода'); back();
+};
 $('#sBc').addEventListener('click', async e => {
   if (e.target.closest('#sScan')) { openScanner({kind: 'attach', id: cur.id}); return; }
   if (e.target.closest('#sNote')) { editNote(cur.id); return; }
@@ -512,6 +537,7 @@ function addBc(id, code) {
   if (!l.includes(code)) l.push(code);
   if (!BC[code]) BC[code] = id;
   S.log.push([id, 'ШК', code, new Date().toISOString()]);
+  delete S.nobc[id];
   store(); updateRow(id); if (cur && cur.id === id) drawBcs();
 }
 async function attachFlow(id, code) {
@@ -781,21 +807,22 @@ $('#menu').onclick = async () => {
   if (pick === 'Обновить список') { refreshOnline(true); if (AB && AB.checkApp) AB.checkApp(); }
   if (pick === 'Очистить всё' && await ask('Удалить с телефона все подсчёты и новые штрихкоды? Это не отменить.', ['Отмена', 'Удалить'], '', 0) === 1) {
     const ph = S.extra.flatMap(x => x.ph || []); if (ph.length && AB && AB.dropPhotos) AB.dropPhotos(ph.join(' '));
-    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; store(); index(); render(); toast('Очищено');
+    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; S.nobc = {}; store(); index(); render(); toast('Очищено');
   }
 };
 
 /* ---------- export ---------- */
 function csvCell(v) { v = String(v ?? ''); return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 $('#fSend').onclick = async () => {
-  const ids = [...new Set([...Object.keys(S.counts), ...Object.keys(S.bcs).filter(id => S.bcs[id].length), ...Object.keys(S.notes)])];
+  const ids = [...new Set([...Object.keys(S.counts), ...Object.keys(S.bcs).filter(id => S.bcs[id].length), ...Object.keys(S.notes), ...Object.keys(S.nobc).filter(id => !S.counts[id])])];
   if (!ids.length && !S.extra.length) { toast('Пока ничего не посчитано'); return; }
   const rec = id => { const it = BY[id] || {}, c = S.counts[id] || {}; return {it, c, z: it.z || c.z || '', n: it.n || c.n || ''}; };
   ids.sort((a, b) => { const A = rec(a), B = rec(b); return (ZORD[A.z] ?? 99) - (ZORD[B.z] ?? 99) || A.n.localeCompare(B.n, 'ru'); });
   const head = ['Зона', 'Код', 'Артикул', 'Товар', 'Количество', 'Ед', 'Как посчитано', 'Время подсчёта', 'Новый штрихкод', 'Заметка', 'Кто', 'id', 'utc', 'Цена на ценнике', 'Фото'];
   const rows = ids.map(id => {
     const {it, c, z, n} = rec(id);
-    return [z, it.c || c.c, it.a || c.a, n, c.q == null ? '' : fmt(c.q), it.u || c.u, c.e && !/^\d+(,\d+)?$/.test(c.e) ? pretty(c.e) : '', c.t ? localStr(c.t) : '', (S.bcs[id] || []).join(' '), S.notes[id] ? S.notes[id].x : '', S.who, id, c.t || '', '', ''];
+    const nb = !c.t && S.nobc[id];   // «на коробке нет»: без количества
+    return [z, it.c || c.c, it.a || c.a, n, c.q == null ? '' : fmt(c.q), it.u || c.u, nb ? 'нет штрихкода на коробке' : c.e && !/^\d+(,\d+)?$/.test(c.e) ? pretty(c.e) : '', nb ? localStr(nb.t) : c.t ? localStr(c.t) : '', (S.bcs[id] || []).join(' '), S.notes[id] ? S.notes[id].x : '', S.who, id, nb ? nb.t : c.t || '', '', ''];
   }).concat(S.extra.map(x => ['+', '', '', x.n || '', x.q == null ? '' : fmt(x.q), '', 'нет в списке', localStr(x.t), x.b || '', x.x || '', S.who, '', x.t, x.p == null ? '' : fmt(x.p), (x.ph || []).join(' ')]));
   const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
   const d = new Date(), base = `Пересчёт ${S.who} ${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}-${pad2(d.getMinutes())}`.replace(/[\\/:*?"<>|]/g, ''), name = base + '.csv';
