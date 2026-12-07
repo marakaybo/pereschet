@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1d6b3a">
-<meta name="app-version" content="3">
+<meta name="app-version" content="4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -108,6 +108,17 @@ h3{position:sticky;top:72px;z-index:2;margin:0;padding:12px 6px 6px;background:v
 .dlg .bb{display:flex;flex-direction:column;gap:10px}
 .dlg input{width:100%;height:60px;font:inherit;font-size:22px;border:2px solid var(--line);border-radius:12px;padding:0 14px;margin-bottom:14px}
 .info{color:var(--mute);font-size:16px;margin:0 4px 16px;white-space:pre-line}
+.xf{flex:1;overflow:auto;padding:12px 10px}
+.xf label{display:block;font-size:15px;color:var(--mute);font-weight:700;margin:0 4px 4px}
+.xf input{width:100%;height:56px;font:inherit;font-size:21px;border:2px solid var(--line);border-radius:12px;padding:0 14px;margin:0 0 14px;background:var(--card);color:var(--ink)}
+.xf input:focus{outline:none;border-color:var(--blue)}
+.xf .two{display:flex;gap:10px}
+.xf .two>div{flex:1;min-width:0}
+.phs{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px}
+.phs img{flex:none;width:96px;height:96px;border-radius:10px;object-fit:cover;background:#fff;border:1px solid var(--line)}
+.addph{flex:none;width:96px;height:96px;border-radius:10px;border:2px dashed var(--line);font-size:17px;font-weight:700;color:var(--blue);background:var(--card)}
+#xBc{padding:0 0 12px}
+.dlg img.big{width:100%;max-height:50vh;object-fit:contain;border-radius:12px;margin-bottom:14px;background:#fff}
 #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;background:#222;color:#fff;padding:12px 20px;border-radius:12px;font-size:19px;max-width:90%;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
 </style>
@@ -158,6 +169,22 @@ h3{position:sticky;top:72px;z-index:2;margin:0;padding:12px 6px 6px;background:v
   <div class="sv"><button class="big green" id="dOk">Готово</button></div>
 </div>
 
+<div class="ov" id="xf" hidden>
+  <div class="top">
+    <button class="hb" data-close aria-label="Назад">‹</button>
+    <div class="ttl"><div class="nm">Нет в списке</div></div>
+    <button class="hb" id="xDel" aria-label="Удалить">🗑</button>
+  </div>
+  <div class="xf">
+    <div class="phs" id="xPhs"></div>
+    <div class="bcs" id="xBc"></div>
+    <label for="xN">Название</label><input id="xN" maxlength="120" autocomplete="off">
+    <div class="two"><div><label for="xP">Цена на ценнике</label><input id="xP" inputmode="decimal" autocomplete="off"></div><div><label for="xQ">Сколько</label><input id="xQ" inputmode="decimal" autocomplete="off"></div></div>
+    <label for="xT">Заметка</label><input id="xT" maxlength="200" autocomplete="off">
+  </div>
+  <div class="sv"><button class="big green" id="xSave">Сохранить</button></div>
+</div>
+
 <div class="dlgw" id="dlg" hidden><div class="dlg"><p id="dlgT"></p><div id="dlgX"></div><div class="bb" id="dlgB"></div></div></div>
 <div id="toast"></div>
 
@@ -166,12 +193,14 @@ h3{position:sticky;top:72px;z-index:2;margin:0;padding:12px 6px 6px;background:v
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const KEY = 'pereschet1';
-const AB = window.AndroidBridge || null;   // есть внутри APK: сканер zxing, «Сохранить», «Переслать»
+const AB = window.AndroidBridge || null;   // есть внутри APK: сканер, «Сохранить», «Переслать»
+const NATIVE = !!(AB && typeof AB.scan === 'function');   // новый APK: свой сканер с автофокусом и фото товара
 let S; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
 S.counts = S.counts || {}; S.bcs = S.bcs || {}; S.log = S.log || []; S.who = S.who || ''; S.notes = S.notes || {}; S.extra = S.extra || [];
 // откуда брать свежий список: в APK — адрес сайта из сборки, на сайте — тот же сайт
 const ONLINE = AB && AB.onlineBase ? AB.onlineBase() : '';
 const APPV = (document.querySelector('meta[name=app-version]') || {}).content || '';
+function unlock() { if (['#sheet', '#scan', '#dig', '#xf'].every(s => $(s).hidden)) document.body.classList.remove('lock'); }
 function store() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Память телефона заполнена'); } }
 
 let CAT = null, BY = {}, BC = {}, ZN = {}, ZORD = {}, TASKS = [], NEWS = [];
@@ -287,7 +316,7 @@ function renderZones() {
   let h = '';
   if (TASKS.length) h += tileHtml('!task', '★', 'Найти', TASKS.filter(taskDone).length, TASKS.length, 'task');
   if (NEWS.length) h += tileHtml('!new', '●', 'Новые товары', NEWS.filter(i => S.counts[i.id]).length, NEWS.length, 'newz');
-  if (S.extra.length) h += `<button class="tile xtra" data-z="!extra"><span class="tt"><span class="zc">＋</span><b>Нет в списке</b><span class="cnt">${S.extra.length}</span></span></button>`;
+  h += `<button class="tile xtra" data-z="!extra"><span class="tt"><span class="zc">＋</span><b>Нет в списке</b><span class="cnt">${S.extra.length || ''}</span></span></button>`;
   h += CAT.zones.map(([z, t]) => { const its = ZN[z].items; return tileHtml(z, z, t, its.filter(i => S.counts[i.id]).length, its.length); }).join('');
   $('#main').innerHTML = banner() + '<div class="tiles">' + h + '</div>';
 }
@@ -304,9 +333,14 @@ function renderZone(z) {
   }
   $('#main').innerHTML = banner() + h;
 }
+const npUrl = n => '/local/new/' + n;   // фото «нет в списке» в памяти телефона (их отдаёт APK)
 function renderExtras() {
-  $('#main').innerHTML = '<h2>Нет в списке</h2>' + S.extra.map(x => `<button class="row done" data-x="${x.k}"><span class="t"><span class="nm">${esc(x.n)}</span>${x.b ? `<span class="ar">${esc(x.b)}</span>` : ''}</span>${x.q != null ? `<span class="q">${fmt(x.q)}</span>` : ''}</button>`).join('') +
-    '<button class="row addx" id="addX">＋ Добавить</button>';
+  const ps = S.extra.some(x => x.ph && x.ph.length);
+  $('#main').innerHTML = '<h2>Нет в списке</h2><button class="row addx" id="addX">＋ Добавить</button>' + S.extra.slice().reverse().map(x => {
+    const ph = x.ph && x.ph.length ? `<img class="ph" alt="" src="${npUrl(x.ph[0])}">` : ps ? '<span class="ph"></span>' : '';
+    const ar = [x.b, x.p != null ? fmt(x.p) + ' ₽' : '', x.x].filter(Boolean).join(' · ');
+    return `<button class="row done" data-x="${x.k}"${ps ? ' data-ps="1"' : ''}>${ph}<span class="t"><span class="nm">${esc(x.n || 'Без названия')}</span>${ar ? `<span class="ar">${esc(ar)}</span>` : ''}</span>${x.q != null ? `<span class="q">${fmt(x.q)}</span>` : ''}</button>`;
+  }).join('');
 }
 function renderSearch(q) {
   const words = norm(q).split(/\s+/).filter(Boolean), res = [];
@@ -378,7 +412,7 @@ function openSheet(id) {
   $('#sheet').hidden = false; document.body.classList.add('lock');
   pushLayer(closeSheet);
 }
-function closeSheet() { $('#sheet').hidden = true; document.body.classList.remove('lock'); if (cur) updateRow(cur.id); cur = null; if (!curZone && !$('#q').value.trim()) render(); }
+function closeSheet() { $('#sheet').hidden = true; unlock(); if (cur) updateRow(cur.id); cur = null; if (!curZone && !$('#q').value.trim()) render(); }
 function evalE(it, e) {
   if (!e) return {q: null};
   if (e === 'нет') return {q: 0};
@@ -503,28 +537,92 @@ async function editNote(id) {
   store(); updateRow(id); if (cur && cur.id === id) drawBcs();
 }
 
-/* ---------- товара нет в МойСклад ---------- */
-async function editExtra(k, preset) {
-  let x = k ? S.extra.find(e => e.k === k) : null;
-  const v = x || {n: (preset && preset.n) || '', q: null, b: (preset && preset.b) || ''};
-  const r = await ask('Нет в списке', x ? ['Удалить', 'Готово'] : ['Готово'],
-    `<input id="exN" maxlength="120" placeholder="Название" value="${esc(v.n)}" autocomplete="off"><input id="exQ" inputmode="decimal" placeholder="Сколько" value="${v.q == null ? '' : fmt(v.q)}" autocomplete="off">${v.b ? `<div class="info">Штрихкод ${esc(v.b)}</div>` : ''}`);
-  if (r === 0 && x) { S.extra = S.extra.filter(e => e !== x); store(); render(); toast('Удалено'); return; }
-  if (!r || typeof r !== 'object') return;
-  const name = r.vals[0].trim(), qs = r.vals[1].trim().replace(',', '.');
-  if (!name) { toast('Нужно название'); return; }
-  const q = qs === '' ? null : Number(qs);
-  if (q != null && !(q >= 0)) { toast('Количество — числом'); return; }
-  if (!x) { x = {k: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), b: v.b}; S.extra.push(x); }
-  Object.assign(x, {n: name, q, t: new Date().toISOString()});
-  if (pendingBc && x.b === pendingBc) pendingBc = null;
-  store(); render(); toast('Записано');
+/* ---------- товара нет в МойСклад: фото, штрихкод, название, цена на ценнике, сколько, заметка ---------- */
+let XF = null;   // открытая форма: {x — запись или null, b, ph — фото, added — снятые сейчас, removed — убранные}
+function editExtra(k, preset) {
+  const x = k ? S.extra.find(e => e.k === k) : null;
+  XF = {x, b: x ? x.b || '' : (preset && preset.b) || '', ph: x ? [...(x.ph || [])] : [], added: [], removed: []};
+  $('#xN').value = x ? x.n || '' : (preset && preset.n) || '';
+  $('#xP').value = x && x.p != null ? fmt(x.p) : '';
+  $('#xQ').value = x && x.q != null ? fmt(x.q) : '';
+  $('#xT').value = x ? x.x || '' : '';
+  $('#xDel').hidden = !x;
+  drawXf();
+  $('#xf').hidden = false; document.body.classList.add('lock');
+  pushLayer(closeXf);
 }
+function closeXf() {
+  $('#xf').hidden = true; unlock();
+  if (XF && !XF.saved && XF.added.length && AB && AB.dropPhotos) AB.dropPhotos(XF.added.join(' '));   // не сохранили — снятые фото не нужны
+  XF = null;
+}
+function drawXf() {
+  $('#xPhs').innerHTML = XF.ph.map(n => `<img alt="" src="${npUrl(n)}" data-ph="${esc(n)}">`).join('') + (NATIVE ? '<button class="addph" id="xPh">📷 Фото</button>' : '');
+  $('#xPhs').hidden = !NATIVE && !XF.ph.length;
+  $('#xBc').innerHTML = XF.b ? `<span class="chip new">${esc(XF.b)}<button data-rmb aria-label="Убрать">✕</button></span>` : '<button class="scanbtn plain" id="xScan">📷 Штрихкод</button>';
+}
+async function extraCode(code) {
+  if (!XF) return;
+  if (BC[code] && BY[BC[code]] && await ask(`Этот штрихкод уже у товара:\n${title(BY[BC[code]])}`, ['Отмена', 'Всё равно'], '', 0) !== 1) return;
+  if (XF) { XF.b = code; drawXf(); }
+}
+$('#xf').addEventListener('click', async e => {
+  if (e.target.closest('#xPh')) {
+    nativeCb = r => {
+      if (!XF) { if (r.photos && AB.dropPhotos) AB.dropPhotos(r.photos.join(' ')); return; }
+      (r.photos || []).forEach(n => { XF.ph.push(n); XF.added.push(n); });
+      if (r.code && !XF.b && validCode(r.code)) XF.b = r.code;
+      drawXf();
+    };
+    AB.scan('photo', $('#xN').value.trim() || 'Нет в списке');
+    return;
+  }
+  if (e.target.closest('#xScan')) { openScanner({kind: 'extra'}); return; }
+  if (e.target.closest('[data-rmb]')) { XF.b = ''; drawXf(); return; }
+  const im = e.target.closest('[data-ph]');
+  if (im) {
+    const n = im.dataset.ph;
+    if (await ask('Удалить фото?', ['Отмена', 'Удалить'], `<img class="big" alt="" src="${npUrl(n)}">`, 0) === 1 && XF) { XF.ph = XF.ph.filter(p => p !== n); XF.removed.push(n); drawXf(); }
+  }
+});
+$('#xSave').onclick = () => {
+  const num = v => { v = v.trim().replace(/\s/g, '').replace(',', '.'); return v === '' ? null : Number(v); };
+  const n = $('#xN').value.trim(), p = num($('#xP').value), q = num($('#xQ').value), note = $('#xT').value.trim();
+  if (!n && !XF.ph.length && !XF.b) { toast('Нужно название, фото или штрихкод'); return; }
+  if ((p != null && !(p >= 0)) || (q != null && !(q >= 0))) { toast('Цена и количество — числом'); return; }
+  let x = XF.x;
+  if (!x) { x = {k: Date.now().toString(36) + Math.random().toString(36).slice(2, 6)}; S.extra.push(x); }
+  Object.assign(x, {n, p, q, x: note, b: XF.b, ph: XF.ph, t: new Date().toISOString()});
+  if (XF.removed.length && AB && AB.dropPhotos) AB.dropPhotos(XF.removed.join(' '));
+  if (pendingBc && x.b === pendingBc) pendingBc = null;
+  XF.saved = true; store(); toast('Записано');
+  back(() => render());
+};
+$('#xDel').onclick = async () => {
+  if (await ask('Удалить этот товар?', ['Отмена', 'Удалить'], '', 0) !== 1 || !XF) return;
+  const x = XF.x, all = [...new Set([...(x.ph || []), ...XF.added])];
+  S.extra = S.extra.filter(e => e !== x);
+  if (all.length && AB && AB.dropPhotos) AB.dropPhotos(all.join(' '));
+  XF.saved = true; store(); toast('Удалено');
+  back(() => render());
+};
 
 /* ---------- scanner ---------- */
 let stream = null, det = null, scanT = null, lastRead = null, reads = 0;
+let nativeCb = null;
+window.onNativeScan = r => { const f = nativeCb; nativeCb = null; if (f) f(r || {}); };   // ответ своего сканера APK
 async function openScanner(mode) {
   scanMode = mode;
+  if (NATIVE) {
+    nativeCb = r => {
+      if (r.code && validCode(r.code)) handleCode(r.code);
+      else if (r.code) toast('Штрихкод не прочитался');
+      else if (r.digits) openDigits();
+      else scanMode = null;
+    };
+    AB.scan('scan', mode.kind === 'attach' ? title(BY[mode.id]) : '');
+    return;
+  }
   $('#scTitle').textContent = mode.kind === 'attach' ? title(BY[mode.id]) : '';
   $('#scMsg').textContent = ''; $('#scTorch').hidden = true; $('#scTorch').classList.remove('on');
   $('#scan').hidden = false; document.body.classList.add('lock');
@@ -575,7 +673,7 @@ function abDecode(v) {
   return validCode(r) ? r : null;
 }
 function stopStream() { clearTimeout(scanT); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } lastRead = null; reads = 0; }
-function closeScanner() { stopStream(); $('#vid').srcObject = null; $('#scan').hidden = true; if ($('#sheet').hidden) document.body.classList.remove('lock'); }
+function closeScanner() { stopStream(); $('#vid').srcObject = null; $('#scan').hidden = true; unlock(); }
 $('#scTorch').onclick = () => {
   if (!stream) return; const b = $('#scTorch'), on = !b.classList.contains('on');
   stream.getVideoTracks()[0].applyConstraints({advanced: [{torch: on}]}).then(() => b.classList.toggle('on', on)).catch(() => {});
@@ -584,6 +682,7 @@ $('#fScan').onclick = () => openScanner({kind: 'find'});
 function handleCode(code) {
   const m = scanMode || {kind: 'find'}; scanMode = null;
   if (m.kind === 'attach') return attachFlow(m.id, code);
+  if (m.kind === 'extra') return extraCode(code);
   if (BC[code]) { if (pendingBc) { pendingBc = null; render(); } return openSheet(BC[code]); }
   notFound(code);
 }
@@ -601,9 +700,13 @@ $('#dPad').innerHTML = DKEYS.map(k => `<button class="key${'⌫C'.includes(k) ? 
 function drawDig() { $('#dDisp').innerHTML = `<div class="tot" style="font-size:34px;letter-spacing:.04em">${dig ? esc(dig) : '<span style="color:#bbb">0000000000000</span>'}</div>`; $('#dOk').disabled = dig.length < 6; }
 $('#scDigits').onclick = () => {
   stopStream(); $('#scan').hidden = true;
-  layers[layers.length - 1] = () => { $('#dig').hidden = true; if ($('#sheet').hidden) document.body.classList.remove('lock'); };
+  layers[layers.length - 1] = () => { $('#dig').hidden = true; unlock(); };
   dig = ''; drawDig(); $('#dig').hidden = false;
 };
+function openDigits() {   // после «Цифры» в сканере APK
+  dig = ''; drawDig(); $('#dig').hidden = false; document.body.classList.add('lock');
+  pushLayer(() => { $('#dig').hidden = true; unlock(); });
+}
 $('#dPad').addEventListener('click', e => {
   const b = e.target.closest('.key'); if (!b) return; const k = b.dataset.k;
   if (k === '⌫') dig = dig.slice(0, -1); else if (k === 'C') dig = ''; else if (dig.length < 14) dig += k;
@@ -635,6 +738,7 @@ addEventListener('keydown', e => {
 async function wedge(code) {
   beep();
   if (!$('#dlg').hidden || !$('#scan').hidden || !$('#dig').hidden) return;
+  if (XF) { extraCode(code); return; }
   if (cur) {
     const id = cur.id;
     if (cur.b.includes(code) || (S.bcs[id] || []).includes(code)) { toast('Штрихкод этого товара'); return; }
@@ -670,12 +774,13 @@ async function askWho(first) {
 /* ---------- menu ---------- */
 $('#menu').onclick = async () => {
   const n = Object.keys(S.counts).length, m = Object.values(S.bcs).reduce((a, l) => a + l.length, 0);
-  const info = `<div class="info">Посчитано: ${n} · новых штрихкодов: ${m}\nСписок товаров от ${esc(CAT ? CAT.v : '—')}${S.lastOnline ? ' · проверено ' + shortWhen(S.lastOnline) : ''}${S.lastExport ? '\nЭкспорт ' + shortWhen(S.lastExport) : ''}\nВерсия ${esc(APPV)}${AB && AB.appVersion ? ' · ' + esc(AB.appVersion()) : ''}</div>`;
+  const info = `<div class="info">Посчитано: ${n} · новых штрихкодов: ${m}${S.extra.length ? ' · нет в списке: ' + S.extra.length : ''}\nСписок товаров от ${esc(CAT ? CAT.v : '—')}${S.lastOnline ? ' · проверено ' + shortWhen(S.lastOnline) : ''}${S.lastExport ? '\nЭкспорт ' + shortWhen(S.lastExport) : ''}\nВерсия ${esc(APPV)}${AB && AB.appVersion ? ' · ' + esc(AB.appVersion()) : ''}</div>`;
   const items = ['Кто считает', 'Обновить список', 'Очистить всё', 'Закрыть'];
   const pick = items[await ask(S.who || 'Меню', items, info)];
   if (pick === 'Кто считает') askWho(false);
   if (pick === 'Обновить список') refreshOnline(true);
   if (pick === 'Очистить всё' && await ask('Удалить с телефона все подсчёты и новые штрихкоды? Это не отменить.', ['Отмена', 'Удалить'], '', 0) === 1) {
+    const ph = S.extra.flatMap(x => x.ph || []); if (ph.length && AB && AB.dropPhotos) AB.dropPhotos(ph.join(' '));
     S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; store(); index(); render(); toast('Очищено');
   }
 };
@@ -687,13 +792,14 @@ $('#fSend').onclick = async () => {
   if (!ids.length && !S.extra.length) { toast('Пока ничего не посчитано'); return; }
   const rec = id => { const it = BY[id] || {}, c = S.counts[id] || {}; return {it, c, z: it.z || c.z || '', n: it.n || c.n || ''}; };
   ids.sort((a, b) => { const A = rec(a), B = rec(b); return (ZORD[A.z] ?? 99) - (ZORD[B.z] ?? 99) || A.n.localeCompare(B.n, 'ru'); });
-  const head = ['Зона', 'Код', 'Артикул', 'Товар', 'Количество', 'Ед', 'Как посчитано', 'Время подсчёта', 'Новый штрихкод', 'Заметка', 'Кто', 'id', 'utc'];
+  const head = ['Зона', 'Код', 'Артикул', 'Товар', 'Количество', 'Ед', 'Как посчитано', 'Время подсчёта', 'Новый штрихкод', 'Заметка', 'Кто', 'id', 'utc', 'Цена на ценнике', 'Фото'];
   const rows = ids.map(id => {
     const {it, c, z, n} = rec(id);
-    return [z, it.c || c.c, it.a || c.a, n, c.q == null ? '' : fmt(c.q), it.u || c.u, c.e && !/^\d+(,\d+)?$/.test(c.e) ? pretty(c.e) : '', c.t ? localStr(c.t) : '', (S.bcs[id] || []).join(' '), S.notes[id] ? S.notes[id].x : '', S.who, id, c.t || ''];
-  }).concat(S.extra.map(x => ['+', '', '', x.n, x.q == null ? '' : fmt(x.q), '', 'нет в списке', localStr(x.t), x.b || '', '', S.who, '', x.t]));
+    return [z, it.c || c.c, it.a || c.a, n, c.q == null ? '' : fmt(c.q), it.u || c.u, c.e && !/^\d+(,\d+)?$/.test(c.e) ? pretty(c.e) : '', c.t ? localStr(c.t) : '', (S.bcs[id] || []).join(' '), S.notes[id] ? S.notes[id].x : '', S.who, id, c.t || '', '', ''];
+  }).concat(S.extra.map(x => ['+', '', '', x.n || '', x.q == null ? '' : fmt(x.q), '', 'нет в списке', localStr(x.t), x.b || '', x.x || '', S.who, '', x.t, x.p == null ? '' : fmt(x.p), (x.ph || []).join(' ')]));
   const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
-  const d = new Date(), name = `Пересчёт ${S.who} ${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}-${pad2(d.getMinutes())}.csv`.replace(/[\\/:*?"<>|]/g, '');
+  const d = new Date(), base = `Пересчёт ${S.who} ${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}-${pad2(d.getMinutes())}`.replace(/[\\/:*?"<>|]/g, ''), name = base + '.csv';
+  const photos = S.extra.flatMap(x => x.ph || []), zip = photos.length && AB && AB.shareZip;   // есть фото — один zip: таблица + фото
   const file = new File([csv], name, {type: 'text/csv'});
   const n = rows.length, w = n % 10 === 1 && n % 100 !== 11 ? 'товар' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'товара' : 'товаров';
   const k = await ask(`Экспорт: ${n} ${w}`, ['Сохранить', 'Переслать']);
@@ -702,7 +808,8 @@ $('#fSend').onclick = async () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
-  if (k === 0) { if (AB) AB.save(name, csv); else { download(); toast('Сохранено'); } }
+  if (zip) { if (k === 0) AB.saveZip(base + '.zip', name, csv, photos.join(' ')); else AB.shareZip(base + '.zip', name, csv, photos.join(' ')); }
+  else if (k === 0) { if (AB) AB.save(name, csv); else { download(); toast('Сохранено'); } }
   else if (AB) AB.share(name, csv);
   else if (navigator.canShare && navigator.canShare({files: [file]})) {
     try { await navigator.share({files: [file], title: name}); } catch (e) { if (e.name === 'AbortError') return; download(); }
