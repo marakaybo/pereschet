@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1d6b3a">
-<meta name="app-version" content="4">
+<meta name="app-version" content="5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -778,7 +778,7 @@ $('#menu').onclick = async () => {
   const items = ['Кто считает', 'Обновить список', 'Очистить всё', 'Закрыть'];
   const pick = items[await ask(S.who || 'Меню', items, info)];
   if (pick === 'Кто считает') askWho(false);
-  if (pick === 'Обновить список') refreshOnline(true);
+  if (pick === 'Обновить список') { refreshOnline(true); if (AB && AB.checkApp) AB.checkApp(); }
   if (pick === 'Очистить всё' && await ask('Удалить с телефона все подсчёты и новые штрихкоды? Это не отменить.', ['Отмена', 'Удалить'], '', 0) === 1) {
     const ph = S.extra.flatMap(x => x.ph || []); if (ph.length && AB && AB.dropPhotos) AB.dropPhotos(ph.join(' '));
     S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; store(); index(); render(); toast('Очищено');
