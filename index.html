@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0c0c">
-<meta name="app-version" content="11">
+<meta name="app-version" content="12">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -93,6 +93,23 @@ h3{grid-column:1/-1;position:sticky;top:68px;z-index:2;margin:0;padding:12px 6px
 .pick .row .nm{-webkit-line-clamp:unset;display:block}
 .row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .chip.try{border-style:dashed}
+.was{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 10px 8px;padding:6px 6px 6px 12px;border-radius:12px;background:var(--soft);color:var(--soft-t);font-size:16px;font-weight:600;line-height:1.2}
+.was b{font-weight:800;white-space:nowrap}
+.was small{display:block;font-size:13px;opacity:.8}
+.seg{display:flex;gap:4px;flex:none}
+.seg button{min-height:44px;padding:0 10px;border-radius:10px;font-weight:700;font-size:16px;background:var(--btn);border:1px solid var(--bline);color:var(--ink)}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:var(--blk)}
+.seg button:disabled{opacity:.35}
+#hist{z-index:19}
+.hl{flex:1;overflow:auto;padding:0 10px calc(10px + env(safe-area-inset-bottom))}
+.hl h3{margin:14px 4px 6px;font-size:15px;color:var(--mute)}
+.hr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 6px;border-bottom:1px solid var(--line);color:var(--ink)}
+.hr .tm{flex:none;width:46px;color:var(--mute);font-size:15px}
+.hr .hn{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.22}
+.hr .hv{flex:none;font-weight:800;font-size:18px;text-align:right}
+.hr .hv small{font-weight:600;font-size:14px;color:var(--mute)}
+.hr.old{opacity:.45}
+.hr .hv.bc{font:600 13px ui-monospace,monospace;color:var(--soft-t)}
 .row .ar{display:block;margin-top:3px;color:var(--mute);font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zt{margin-right:6px;font:700 13px var(--fd);color:var(--zc)}
 .row .ft{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 4px;padding-top:8px;border-top:1px solid var(--sep)}
@@ -129,9 +146,9 @@ h3{grid-column:1/-1;position:sticky;top:68px;z-index:2;margin:0;padding:12px 6px
 :root.vlist .addx{margin-bottom:8px}
 
 /* низ: чёрная полоса, как шапка */
-.foot{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--blk);border-top:1px solid #222}
-.nb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;border-radius:14px;font-size:14px;font-weight:700;background:#1d1d1d;border:1px solid #3a3a3a;color:#f4f4f4;white-space:nowrap}
-.nb.pri{background:var(--acc);border-color:var(--acc);color:var(--blk);font-size:16px}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:1.55fr repeat(4,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--blk);border-top:1px solid #222}
+.nb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;border-radius:14px;font-size:13px;font-weight:700;background:#1d1d1d;border:1px solid #3a3a3a;color:#f4f4f4;white-space:nowrap}
+.nb.pri{background:var(--acc);border-color:var(--acc);color:var(--blk);font-size:15px}
 .nb svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 #sheet .ttl{cursor:pointer}
 .big{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:64px;border-radius:14px;font-size:20px;font-weight:700;padding:0 8px;white-space:nowrap}
@@ -168,7 +185,7 @@ h3{grid-column:1/-1;position:sticky;top:68px;z-index:2;margin:0;padding:12px 6px
 .disp .tot.dg{font-size:23px;letter-spacing:.02em}
 .disp .err{color:var(--warn);font-size:18px;font-weight:700}
 .disp .when{font-size:14px;color:var(--mute)}
-.pad{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:8px;padding:10px;min-height:250px;max-height:420px}
+.pad{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:8px;padding:10px;min-height:200px;max-height:420px}
 .key{background:var(--key);border:1px solid var(--bline);border-radius:12px;font-size:30px;font-weight:700}
 .key.op{background:var(--key-op)}
 .key.sm{font-size:19px}
@@ -228,6 +245,7 @@ h3{grid-column:1/-1;position:sticky;top:68px;z-index:2;margin:0;padding:12px 6px
 <div class="foot">
   <button class="nb pri" id="fScan"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>Сканировать</button>
   <button class="nb" id="fNew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новый</button>
+  <button class="nb" id="fHist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>История</button>
   <button class="nb" id="fSend"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>Экспорт</button>
   <button class="nb" id="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
 </div>
@@ -240,9 +258,18 @@ h3{grid-column:1/-1;position:sticky;top:68px;z-index:2;margin:0;padding:12px 6px
   </div>
   <div class="bcs" id="sBc"></div>
   <div class="needb" id="sNeed" hidden><b id="sNeedT">Нет штрихкода</b><div class="bb"><button class="big pri" id="nScan">📷 Штрихкод</button><button class="big plain" id="nNone">На коробке нет</button></div></div>
+  <div class="was" id="sWas" hidden></div>
   <div class="disp" id="sDisp"></div>
   <div class="pad" id="sPad"></div>
   <div class="sv"><button class="big plain no" id="sNo">Нет</button><button class="big pri" id="sSave">Сохранить</button></div>
+</div>
+
+<div class="ov" id="hist" hidden>
+  <div class="top">
+    <button class="hb" data-close aria-label="Назад"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="ttl"><div class="nm h">История</div></div>
+  </div>
+  <div class="hl" id="hList"></div>
 </div>
 
 <div class="ov" id="scan" hidden>
@@ -298,12 +325,14 @@ S.counts = S.counts || {}; S.bcs = S.bcs || {}; S.log = S.log || []; S.who = S.w
 // откуда брать свежий список: в APK — адрес сайта из сборки, на сайте — тот же сайт
 const ONLINE = AB && AB.onlineBase ? AB.onlineBase() : '';
 const APPV = (document.querySelector('meta[name=app-version]') || {}).content || '';
-function unlock() { if (['#sheet', '#scan', '#dig', '#xf'].every(s => $(s).hidden)) document.body.classList.remove('lock'); }
+function unlock() { if (['#sheet', '#scan', '#dig', '#xf', '#hist'].every(s => $(s).hidden)) document.body.classList.remove('lock'); }
 function store() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Память телефона заполнена'); } }
 
 let CAT = null, BY = {}, BC = {}, ZN = {}, ZORD = {}, TASKS = [], NEWS = [], NOBC = [];
 let lastId = null;   // последний открытый товар: в списке — жёлтая рамка, как выбранная плитка в кассе
-let tryBc = null;   // код ждёт «Сохранить» в открытой карточке
+let tryBc = null;
+let loop = false;               // карточку открыли сканом камеры — после «Сохранить» снова сканер
+let base = '', addMode = false; // уже посчитано: base — прошлое количество; addMode — новое число прибавляется   // код ждёт «Сохранить» в открытой карточке
 let curZone = null, pendingBc = null, cur = null, expr = '', scanMode = null, searching = false;
 
 /* ---------- helpers ---------- */
@@ -481,7 +510,7 @@ function updateRow(id) {
   if (el && BY[id]) el.outerHTML = rowHtml(BY[id], !!el.dataset.zone, el.dataset.sub || '', !!el.dataset.ps);
 }
 $('#main').addEventListener('click', e => {
-  if (e.target.closest('#bnX')) { pendingBc = null; render(); return; }
+  if (e.target.closest('#bnX')) { pendingBc = null; loop = false; render(); return; }
   if (e.target.closest('#addX')) { editExtra(null, {n: curZone === '!extra' ? '' : $('#q').value.trim(), b: pendingBc || ''}); return; }
   const x = e.target.closest('[data-x]');
   if (x) { editExtra(x.dataset.x); return; }
@@ -491,7 +520,7 @@ $('#main').addEventListener('click', e => {
   if (r) {
     const id = r.dataset.id;
     if (lpFired) { lpFired = false; return; }
-    tryBc = pendingBc ? {id, code: pendingBc} : null;
+    tryBc = pendingBc ? {id, code: pendingBc} : null; if (!pendingBc) loop = false;
     openSheet(id);
   }
 });
@@ -530,9 +559,9 @@ $('#back').onclick = () => back();
 
 /* ---------- count sheet ---------- */
 const KEYS = ['7', '8', '9', '⌫', '4', '5', '6', 'C', '1', '2', '3', '+', ',', '0', 'у', 'к'];
-function openSheet(id) {
+function openSheet(id, fix) {
   const it = BY[id]; if (!it) return;
-  cur = it; const c = S.counts[id]; expr = c ? c.e : '';
+  cur = it; const c = S.counts[id]; expr = ''; base = c ? c.e : ''; addMode = !!c && !fix && c.e !== 'нет';
   if (lastId !== id) { document.querySelectorAll('.row.on').forEach(e => e.classList.remove('on')); lastId = id; }
   $('#sNm').textContent = title(it);
   $('#sFull').textContent = it.s ? it.n : ''; $('#sFull').hidden = !it.s;
@@ -553,6 +582,7 @@ function closeSheet() {
   $('#sheet').hidden = true; unlock(); tryBc = null;   // назад без «Сохранить» — код не привязан, можно выбрать другой товар
   const wasPick = $('#main').classList.contains('pick');
   if (cur) updateRow(cur.id); cur = null;
+  if (!$('#hist').hidden) renderHist();
   if ((!curZone && !$('#q').value.trim()) || (wasPick && !pendingBc)) render();
 }
 function evalE(it, e) {
@@ -571,21 +601,26 @@ function evalE(it, e) {
   return {q};
 }
 const pretty = e => e.replace(/у/g, ' уп').replace(/к/g, ' кг').replace(/\+/g, ' + ');
+const fullE = () => addMode && base && expr ? base + '+' + expr : expr;
 function drawDisp() {
-  const it = cur, {q, err} = evalE(it, expr), c = S.counts[it.id];
-  const simple = /^\d+(,\d+)?$/.test(expr);
+  const it = cur, full = fullE(), {q, err} = evalE(it, full), c = S.counts[it.id];
+  const simple = /^\d+(,\d+)?$/.test(full);
   let h = '';
-  if (expr === 'нет') h += '<div class="tot">Нет</div>';
-  if (expr && !simple && expr !== 'нет') h += `<div class="ex">${esc(pretty(expr))}</div>`;
-  if (!expr) h += `<div class="tot z">0 <small>${esc(it.u)}</small></div>`;
-  else if (expr !== 'нет' && q != null && (!err || err === 'Только целое число')) h += `<div class="tot">${simple ? '' : '= '}${simple ? esc(expr) : fmt(q)} <small>${esc(it.u)}</small></div>`;
+  if (full === 'нет') h += '<div class="tot">Нет</div>';
+  if (full && !simple && full !== 'нет') h += `<div class="ex">${esc(pretty(full))}</div>`;
+  if (!full && addMode) h += `<div class="ex">${esc(pretty(base))} + …</div>`;
+  if (!full) h += `<div class="tot z">0 <small>${esc(it.u)}</small></div>`;
+  else if (full !== 'нет' && q != null && (!err || err === 'Только целое число')) h += `<div class="tot">${simple ? '' : '= '}${simple ? esc(full) : fmt(q)} <small>${esc(it.u)}</small></div>`;
   if (err && err.trim()) h += `<div class="err">${err}</div>`;
-  if (c) h += `<div class="when">сохранено ${shortWhen(c.t)}</div>`;
   $('#sDisp').innerHTML = h;
+  const w = $('#sWas'); w.hidden = !c;
+  if (c) w.innerHTML = `<span>Было <b>${c.e === 'нет' ? 'нет' : fmt(c.q) + ' ' + esc(it.u)}</b><small>${shortWhen(c.t)}</small></span><span class="seg"><button data-m="1" class="${addMode ? 'on' : ''}"${c.e === 'нет' ? ' disabled' : ''}>＋ Добавить</button><button data-m="0" class="${addMode ? '' : 'on'}">Заменить</button></span>`;
   const b = $('#sSave');
-  if (!expr && c) { b.textContent = 'Убрать'; b.className = 'big warn'; b.disabled = false; }
-  else { b.textContent = 'Сохранить'; b.className = 'big pri'; b.disabled = !expr || !!err; }
+  if (addMode && !expr) { b.textContent = 'Готово'; b.className = 'big plain'; b.disabled = false; }
+  else if (!full && c) { b.textContent = 'Убрать'; b.className = 'big warn'; b.disabled = false; }
+  else { b.textContent = 'Сохранить'; b.className = 'big pri'; b.disabled = !full || !!err; }
 }
+$('#sWas').addEventListener('click', e => { const m = e.target.closest('[data-m]'); if (!m || m.disabled) return; addMode = m.dataset.m === '1'; drawDisp(); });
 function press(k) {
   if (expr === 'нет') expr = '';
   const it = cur, i = expr.lastIndexOf('+'), term = expr.slice(i + 1), last = expr.slice(-1);
@@ -617,25 +652,30 @@ function commitTry() {   // «Сохранить»/«Нет» подтвержд
   if (!tryBc || !cur || tryBc.id !== cur.id) return;
   const {id, code} = tryBc; tryBc = null; pendingBc = null; addBc(id, code); return true;
 }
+function fin(msg) {   // закрыть карточку; если её открыли сканом — сразу следующий скан
+  const l = loop; loop = false;
+  back(l ? () => openScanner({kind: 'find', msg: msg || ''}) : null);
+}
 function saveExpr() {
-  const it = cur, c = S.counts[it.id];
-  if (expr && (evalE(it, expr).err || evalE(it, expr).q == null)) return;
+  const it = cur, c = S.counts[it.id], full = fullE();
+  if (full && (evalE(it, full).err || evalE(it, full).q == null)) return;
   const bcAdded = commitTry(), bcT = bcAdded ? ' · штрихкод добавлен' : '';
-  if (!expr) {
+  if (addMode && !expr) { if (bcAdded) toast('Штрихкод добавлен'); fin(); return; }
+  if (!full) {
     if (c) { delete S.counts[it.id]; S.log.push([it.id, '', null, new Date().toISOString()]); store(); toast('Убрано' + bcT); }
     else if (bcAdded) toast('Штрихкод добавлен');
-    back(); return;
+    fin(); return;
   }
-  const {q, err} = evalE(it, expr);
-  if (err || q == null) return;
-  if (c && c.e === expr) { if (bcAdded) toast('Штрихкод добавлен'); back(); return; }
+  const {q} = evalE(it, full);
+  if (c && c.e === full) { if (bcAdded) toast('Штрихкод добавлен'); fin(); return; }
   const t = new Date().toISOString();
-  S.counts[it.id] = {e: expr, q, t, n: it.n, a: it.a, c: it.c, z: it.z, u: it.u};
-  S.log.push([it.id, expr, q, t]); if (S.log.length > 1500) S.log.splice(0, 500);
-  store(); toast((expr === 'нет' ? 'Отмечено: нет' : `Сохранено: ${fmt(q)} ${it.u}`) + bcT); back();
+  S.counts[it.id] = {e: full, q, t, n: it.n, a: it.a, c: it.c, z: it.z, u: it.u};
+  S.log.push([it.id, full, q, t]); if (S.log.length > 1500) S.log.splice(0, 500);
+  const msg = (full === 'нет' ? 'Отмечено: нет' : `Сохранено: ${fmt(q)} ${it.u}`) + bcT;
+  store(); toast(msg); fin(msg + ' · ' + title(it));
 }
 $('#sSave').onclick = saveExpr;
-$('#sNo').onclick = () => { expr = 'нет'; saveExpr(); };
+$('#sNo').onclick = () => { addMode = false; expr = 'нет'; saveExpr(); };
 function drawBcs() {
   const it = cur, fac = it.b.filter(b => !isInternal(b)), mine = S.bcs[it.id] || [];
   $('#sBc').innerHTML = fac.map(b => `<span class="chip">${esc(b)}</span>`).join('') +
@@ -780,15 +820,15 @@ async function openScanner(mode) {
   scanMode = mode;
   if (NATIVE) {
     nativeCb = r => {
-      if (r.code && validCode(r.code)) handleCode(r.code);
+      if (r.code && validCode(r.code)) handleCode(r.code, true);
       else if (r.code) toast('Штрихкод не прочитался');
       else if (r.digits) openDigits();
       else scanMode = null;
     };
-    AB.scan('scan', mode.kind === 'attach' ? title(BY[mode.id]) : '');
+    AB.scan('scan', mode.kind === 'attach' ? title(BY[mode.id]) : mode.msg || '');
     return;
   }
-  $('#scTitle').textContent = mode.kind === 'attach' ? title(BY[mode.id]) : '';
+  $('#scTitle').textContent = mode.kind === 'attach' ? title(BY[mode.id]) : mode.msg || '';
   $('#scMsg').textContent = ''; $('#scTorch').hidden = true; $('#scTorch').classList.remove('on');
   $('#scan').hidden = false; document.body.classList.add('lock');
   pushLayer(closeScanner);
@@ -820,7 +860,7 @@ async function tick() {
       if (det) code = (await det.detect(v)).map(x => (x.rawValue || '').trim()).find(validCode);
       if (!code && AB) code = abDecode(v);   // в APK: zxing подстраховывает встроенный детектор
       if (code) {
-        if (code === lastRead) { if (++reads >= 2) { beep(); stopStream(); back(() => handleCode(code)); return; } }
+        if (code === lastRead) { if (++reads >= 2) { beep(); stopStream(); back(() => handleCode(code, true)); return; } }
         else { lastRead = code; reads = 1; }
       }
     } catch (e) {}
@@ -844,13 +884,35 @@ $('#scTorch').onclick = () => {
   stream.getVideoTracks()[0].applyConstraints({advanced: [{torch: on}]}).then(() => b.classList.toggle('on', on)).catch(() => {});
 };
 $('#fScan').onclick = () => openScanner({kind: 'find'});
+function renderHist() {
+  const from = S.clearedAt || '', seen = {}; let h = '', day = '';
+  const rows = S.log.filter(r => r[3] > from).slice(-300).reverse();
+  for (const [id, e, q, t] of rows) {
+    const it = BY[id] || S.counts[id]; if (!it) continue;
+    const d = new Date(t).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'});
+    if (d !== day) { day = d; h += `<h3>${esc(d)}</h3>`; }
+    const old = e !== 'ШК' && seen[id]; if (e !== 'ШК') seen[id] = 1;
+    const u = esc(it.u || '');
+    const v = e === 'ШК' ? `<span class="hv bc">ШК ${esc(q)}</span>` : e === '' ? '<span class="hv"><small>убрано</small></span>' : e === 'нет' ? '<span class="hv">нет</span>'
+      : `<span class="hv">${e.includes('+') ? `<small>${esc(pretty(e))} =</small> ` : ''}${fmt(q)} <small>${u}</small></span>`;
+    const tm = new Date(t), hm = pad2(tm.getHours()) + ':' + pad2(tm.getMinutes());
+    h += `<button class="hr${old ? ' old' : ''}" data-id="${esc(id)}"><span class="tm">${hm}</span><span class="hn">${esc(it.n || title(it))}</span>${v}</button>`;
+  }
+  $('#hList').innerHTML = h || '<p class="empty">Пока пусто</p>';
+}
+$('#fHist').onclick = () => {
+  renderHist(); $('#hist').hidden = false; $('#hList').scrollTop = 0; document.body.classList.add('lock');
+  pushLayer(() => { $('#hist').hidden = true; unlock(); });
+};
+$('#hList').addEventListener('click', e => { const r = e.target.closest('.hr'); if (r && BY[r.dataset.id]) { loop = false; tryBc = null; openSheet(r.dataset.id, true); } });
 $('#fNew').onclick = () => editExtra(null, {n: '', b: pendingBc || ''});
 // длинное название обрезано — по нажатию показать целиком
 $('#sNm').parentNode.onclick = () => { if (cur) ask([cur.n, cur.a].filter(Boolean).join('\n'), ['Закрыть'], '', 0); };
-function handleCode(code) {
+function handleCode(code, cam) {
   const m = scanMode || {kind: 'find'}; scanMode = null;
   if (m.kind === 'attach') return attachFlow(m.id, code);
   if (m.kind === 'extra') return extraCode(code);
+  loop = !!cam;
   if (BC[code]) { if (pendingBc) { pendingBc = null; render(); } return openSheet(BC[code]); }
   notFound(code);
 }
@@ -881,7 +943,7 @@ $('#dPad').addEventListener('click', e => {
 });
 $('#dOk').onclick = async () => {
   if (!validCode(dig)) { await ask('Цифры не сходятся. Проверьте штрихкод.', ['Исправить']); return; }
-  const code = dig; back(() => handleCode(code));
+  const code = dig; back(() => handleCode(code, true));
 };
 
 /* ---------- hardware scanner (keyboard) ---------- */
@@ -951,7 +1013,7 @@ $('#menu').onclick = async () => {
   if (pick === 'Обновить список') { refreshOnline(true); if (AB && AB.checkApp) AB.checkApp(); }
   if (pick === 'Очистить всё' && await ask('Удалить с телефона все подсчёты и новые штрихкоды? Это не отменить.', ['Отмена', 'Удалить'], '', 0) === 1) {
     const ph = S.extra.flatMap(x => x.ph || []); if (ph.length && AB && AB.dropPhotos) AB.dropPhotos(ph.join(' '));
-    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; S.nobc = {}; store(); index(); render(); toast('Очищено');
+    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; S.nobc = {}; S.clearedAt = new Date().toISOString(); store(); index(); render(); toast('Очищено');
   }
 };
 
