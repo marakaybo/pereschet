@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0c0c">
-<meta name="app-version" content="7">
+<meta name="app-version" content="8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -73,6 +73,8 @@ h3{grid-column:1/-1;position:sticky;top:68px;z-index:2;margin:0;padding:12px 6px
 .tile.task .bar{background:rgb(0 0 0/.16)}
 .tile.task .bar i{background:var(--blk)}
 .tile.newz{border:2px solid var(--acc)}
+.tile.nobcz{border:2px solid var(--warn)}
+.tile.nobcz .zc{color:var(--warn)}
 .tile.xtra{border:2px dashed var(--bline);background:none}
 .tile.xtra{min-height:68px}
 .tile.xtra .zc{color:var(--ink);font-size:26px}
@@ -291,7 +293,7 @@ const APPV = (document.querySelector('meta[name=app-version]') || {}).content ||
 function unlock() { if (['#sheet', '#scan', '#dig', '#xf'].every(s => $(s).hidden)) document.body.classList.remove('lock'); }
 function store() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Память телефона заполнена'); } }
 
-let CAT = null, BY = {}, BC = {}, ZN = {}, ZORD = {}, TASKS = [], NEWS = [];
+let CAT = null, BY = {}, BC = {}, ZN = {}, ZORD = {}, TASKS = [], NEWS = [], NOBC = [];
 let lastId = null;   // последний открытый товар: в списке — жёлтая рамка, как выбранная плитка в кассе
 let curZone = null, pendingBc = null, cur = null, expr = '', scanMode = null, searching = false;
 
@@ -387,7 +389,11 @@ function index() {
   NEWS = CAT.items.filter(i => i.nw).sort((a, b) => b.nw.localeCompare(a.nw));
   ZN['!task'] = {z: '!task', t: 'Найти', items: TASKS.map(t => BY[t.id])};
   ZN['!new'] = {z: '!new', t: 'Новые товары', items: NEWS};
+  // «Нет ШК»: товары без заводского штрихкода (в МойСклад только свой 2000…), по зонам магазина
+  NOBC = CAT.items.filter(i => !i.f).map((it, n) => [it, n]).sort((a, b) => ((ZORD[a[0].z] ?? 1e9) - (ZORD[b[0].z] ?? 1e9)) || a[1] - b[1]).map(x => x[0]);
+  ZN['!nobc'] = {z: '!nobc', t: 'Нет ШК', items: NOBC};
 }
+const bcDone = it => hasBc(it) || !!S.nobc[it.id];   // код снят с упаковки или «на коробке нет»
 const taskDone = t => { const c = S.counts[t.id]; return !!c && localStr(c.t).slice(0, 10) >= t.since; };
 
 /* ---------- lists ---------- */
@@ -408,6 +414,7 @@ function renderZones() {
   let h = '';
   if (TASKS.length) h += tileHtml('!task', '★', 'Найти', TASKS.filter(taskDone).length, TASKS.length, 'task');
   if (NEWS.length) h += tileHtml('!new', '●', 'Новые товары', NEWS.filter(i => S.counts[i.id]).length, NEWS.length, 'newz');
+  if (NOBC.length) h += tileHtml('!nobc', '|||', 'Нет ШК', NOBC.filter(bcDone).length, NOBC.length, 'nobcz');
   h += `<button class="tile xtra" data-z="!extra"><span class="tt"><span class="zc">＋</span><b>Нет в списке</b><span class="cnt">${S.extra.length || ''}</span></span></button>`;
   h += CAT.zones.map(([z, t]) => { const its = ZN[z].items; return tileHtml(z, z, t, its.filter(handled).length, its.length); }).join('');
   $('#main').innerHTML = banner() + '<div class="tiles">' + h + '</div>';
@@ -419,7 +426,7 @@ function renderZone(z) {
   let h = `<h2>${virt ? '' : `<span class="zc">${esc(Z.z)}</span>`}${esc(Z.t)}</h2>`, k = null; const ps = Z.items.some(i => i.ph);
   const why = {}; TASKS.forEach(t => { why[t.id] = t.why; });
   for (const it of Z.items) {
-    const kk = z === '!new' ? it.nw.slice(8, 10) + '.' + it.nw.slice(5, 7) : virt ? null : it.k;
+    const kk = z === '!new' ? it.nw.slice(8, 10) + '.' + it.nw.slice(5, 7) : z === '!nobc' ? it.z + ' · ' + ((ZN[it.z] || {}).t || '') : virt ? null : it.k;
     if (kk && kk !== k) { k = kk; h += `<h3>${esc(k)}</h3>`; }
     h += rowHtml(it, virt, z === '!task' ? why[it.id] : '', ps);
   }
