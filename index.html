@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0c0c">
-<meta name="app-version" content="12">
+<meta name="app-version" content="13">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -321,6 +321,7 @@ const KEY = 'pereschet1';
 const AB = window.AndroidBridge || null;   // есть внутри APK: сканер, «Сохранить», «Переслать»
 const NATIVE = !!(AB && typeof AB.scan === 'function');   // новый APK: свой сканер с автофокусом и фото товара
 let S; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
+S.phs = S.phs || {};   // фото, снятые на пересчёте к товарам из списка: {id: [имя файла]}
 S.counts = S.counts || {}; S.bcs = S.bcs || {}; S.log = S.log || []; S.who = S.who || ''; S.notes = S.notes || {}; S.extra = S.extra || []; S.nobc = S.nobc || {};
 // откуда брать свежий список: в APK — адрес сайта из сборки, на сайте — тот же сайт
 const ONLINE = AB && AB.onlineBase ? AB.onlineBase() : '';
@@ -565,7 +566,7 @@ function openSheet(id, fix) {
   if (lastId !== id) { document.querySelectorAll('.row.on').forEach(e => e.classList.remove('on')); lastId = id; }
   $('#sNm').textContent = title(it);
   $('#sFull').textContent = it.s ? it.n : ''; $('#sFull').hidden = !it.s;
-  const im = $('#sPh'); im.hidden = !it.ph; im.style.visibility = ''; if (it.ph) { im.onerror = () => { im.style.visibility = 'hidden'; }; im.src = phUrl(it); } else im.removeAttribute('src');
+  drawPh();
   $('#sAr').textContent = [it.a, it.c && '№ ' + it.c, it.u].filter(Boolean).join(' · ');
   $('#sPad').innerHTML = KEYS.map(k => {
     let dis = false, lab = k, cls = '⌫C+'.includes(k) ? ' op' : '';
@@ -676,12 +677,18 @@ function saveExpr() {
 }
 $('#sSave').onclick = saveExpr;
 $('#sNo').onclick = () => { addMode = false; expr = 'нет'; saveExpr(); };
+function drawPh() {
+  const it = cur, im = $('#sPh'), mine = S.phs[it.id] || [], src = mine.length ? npUrl(mine[mine.length - 1]) : it.ph ? phUrl(it) : '';
+  im.hidden = !src; im.style.visibility = ''; im.dataset.mine = mine.length ? '1' : '';
+  if (src) { im.onerror = () => { im.style.visibility = 'hidden'; }; im.src = src; } else im.removeAttribute('src');
+}
 function drawBcs() {
   const it = cur, fac = it.b.filter(b => !isInternal(b)), mine = S.bcs[it.id] || [];
   $('#sBc').innerHTML = fac.map(b => `<span class="chip">${esc(b)}</span>`).join('') +
     mine.map(b => `<span class="chip new">${esc(b)}<button data-rm="${esc(b)}" aria-label="Убрать">✕</button></span>`).join('') +
     (tryBc && tryBc.id === it.id ? `<span class="chip new try">＋ ${esc(tryBc.code)}</span>` : '') +
     (fac.length || mine.length || S.counts[it.id] ? `<button class="scanbtn plain" id="sScan">📷 Штрихкод</button>` : '') +
+    (NATIVE ? `<button class="act${(S.phs[it.id] || []).length ? ' on' : ''}" id="sPhA">📷 Фото${(S.phs[it.id] || []).length ? ' ' + S.phs[it.id].length : ''}</button>` : '') +
     (S.notes[it.id] ? `<button class="act on" id="sNote">📝 ${esc(S.notes[it.id].x)}</button>` : '<button class="act" id="sNote">📝 Заметка</button>');
   drawNeed();
 }
@@ -701,6 +708,19 @@ $('#nNone').onclick = () => {
 $('#sBc').addEventListener('click', async e => {
   if (e.target.closest('#sScan')) { openScanner({kind: 'attach', id: cur.id}); return; }
   if (e.target.closest('#sNote')) { editNote(cur.id); return; }
+  if (e.target.closest('#sPhA')) {
+    const id = cur.id;
+    nativeCb = r => {
+      const got = r.photos || [];
+      if (!cur || cur.id !== id) { if (got.length && AB.dropPhotos) AB.dropPhotos(got.join(' ')); return; }
+      if (!got.length) return;
+      const l = S.phs[id] || (S.phs[id] = []), t = new Date().toISOString();
+      got.forEach(n => { l.push(n); S.log.push([id, 'ФОТО', n, t]); });
+      store(); drawBcs(); drawPh(); updateRow(id); toast('Фото добавлено');
+    };
+    AB.scan('photo', title(cur));
+    return;
+  }
   const rm = e.target.closest('[data-rm]');
   if (rm) {
     const code = rm.dataset.rm, id = cur.id;
@@ -891,9 +911,9 @@ function renderHist() {
     const it = BY[id] || S.counts[id]; if (!it) continue;
     const d = new Date(t).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'});
     if (d !== day) { day = d; h += `<h3>${esc(d)}</h3>`; }
-    const old = e !== 'ШК' && seen[id]; if (e !== 'ШК') seen[id] = 1;
+    const tagged = e === 'ШК' || e === 'ФОТО', old = !tagged && seen[id]; if (!tagged) seen[id] = 1;
     const u = esc(it.u || '');
-    const v = e === 'ШК' ? `<span class="hv bc">ШК ${esc(q)}</span>` : e === '' ? '<span class="hv"><small>убрано</small></span>' : e === 'нет' ? '<span class="hv">нет</span>'
+    const v = e === 'ШК' ? `<span class="hv bc">ШК ${esc(q)}</span>` : e === 'ФОТО' ? '<span class="hv"><small>📷 фото</small></span>' : e === '' ? '<span class="hv"><small>убрано</small></span>' : e === 'нет' ? '<span class="hv">нет</span>'
       : `<span class="hv">${e.includes('+') ? `<small>${esc(pretty(e))} =</small> ` : ''}${fmt(q)} <small>${u}</small></span>`;
     const tm = new Date(t), hm = pad2(tm.getHours()) + ':' + pad2(tm.getMinutes());
     h += `<button class="hr${old ? ' old' : ''}" data-id="${esc(id)}"><span class="tm">${hm}</span><span class="hn">${esc(it.n || title(it))}</span>${v}</button>`;
@@ -906,6 +926,15 @@ $('#fHist').onclick = () => {
 };
 $('#hList').addEventListener('click', e => { const r = e.target.closest('.hr'); if (r && BY[r.dataset.id]) { loop = false; tryBc = null; openSheet(r.dataset.id, true); } });
 $('#fNew').onclick = () => editExtra(null, {n: '', b: pendingBc || ''});
+$('#sPh').onclick = async () => {
+  const im = $('#sPh'); if (!cur || !im.dataset.mine) return;
+  const id = cur.id, l = S.phs[id] || [], n = l[l.length - 1]; if (!n) return;
+  if (await ask('Фото товара', ['Закрыть', 'Удалить'], `<img class="big" alt="" src="${npUrl(n)}">`, 0) === 1) {
+    S.phs[id] = l.filter(x => x !== n); if (!S.phs[id].length) delete S.phs[id];
+    if (AB && AB.dropPhotos) AB.dropPhotos(n);
+    store(); if (cur && cur.id === id) { drawBcs(); drawPh(); }
+  }
+};
 // длинное название обрезано — по нажатию показать целиком
 $('#sNm').parentNode.onclick = () => { if (cur) ask([cur.n, cur.a].filter(Boolean).join('\n'), ['Закрыть'], '', 0); };
 function handleCode(code, cam) {
@@ -1012,15 +1041,15 @@ $('#menu').onclick = async () => {
   if (pick === 'Плитки' || pick === 'Список') { root.classList.toggle('vlist', !list); try { localStorage.setItem('pereschet-view', list ? 'grid' : 'list'); } catch (e) {} }
   if (pick === 'Обновить список') { refreshOnline(true); if (AB && AB.checkApp) AB.checkApp(); }
   if (pick === 'Очистить всё' && await ask('Удалить с телефона все подсчёты и новые штрихкоды? Это не отменить.', ['Отмена', 'Удалить'], '', 0) === 1) {
-    const ph = S.extra.flatMap(x => x.ph || []); if (ph.length && AB && AB.dropPhotos) AB.dropPhotos(ph.join(' '));
-    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; S.nobc = {}; S.clearedAt = new Date().toISOString(); store(); index(); render(); toast('Очищено');
+    const ph = [...S.extra.flatMap(x => x.ph || []), ...Object.values(S.phs).flat()]; if (ph.length && AB && AB.dropPhotos) AB.dropPhotos(ph.join(' '));
+    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; S.nobc = {}; S.phs = {}; S.clearedAt = new Date().toISOString(); store(); index(); render(); toast('Очищено');
   }
 };
 
 /* ---------- export ---------- */
 function csvCell(v) { v = String(v ?? ''); return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 $('#fSend').onclick = async () => {
-  const ids = [...new Set([...Object.keys(S.counts), ...Object.keys(S.bcs).filter(id => S.bcs[id].length), ...Object.keys(S.notes), ...Object.keys(S.nobc).filter(id => !S.counts[id])])];
+  const ids = [...new Set([...Object.keys(S.counts), ...Object.keys(S.bcs).filter(id => S.bcs[id].length), ...Object.keys(S.notes), ...Object.keys(S.nobc).filter(id => !S.counts[id]), ...Object.keys(S.phs).filter(id => S.phs[id].length)])];
   if (!ids.length && !S.extra.length) { toast('Пока ничего не посчитано'); return; }
   const rec = id => { const it = BY[id] || {}, c = S.counts[id] || {}; return {it, c, z: it.z || c.z || '', n: it.n || c.n || ''}; };
   ids.sort((a, b) => { const A = rec(a), B = rec(b); return (ZORD[A.z] ?? 99) - (ZORD[B.z] ?? 99) || A.n.localeCompare(B.n, 'ru'); });
@@ -1028,11 +1057,11 @@ $('#fSend').onclick = async () => {
   const rows = ids.map(id => {
     const {it, c, z, n} = rec(id);
     const nb = !c.t && S.nobc[id];   // «на коробке нет»: без количества
-    return [z, it.c || c.c, it.a || c.a, n, c.q == null ? '' : fmt(c.q), it.u || c.u, nb ? 'нет штрихкода на коробке' : c.e && !/^\d+(,\d+)?$/.test(c.e) ? pretty(c.e) : '', nb ? localStr(nb.t) : c.t ? localStr(c.t) : '', (S.bcs[id] || []).join(' '), S.notes[id] ? S.notes[id].x : '', S.who, id, nb ? nb.t : c.t || '', '', ''];
+    return [z, it.c || c.c, it.a || c.a, n, c.q == null ? '' : fmt(c.q), it.u || c.u, nb ? 'нет штрихкода на коробке' : c.e && !/^\d+(,\d+)?$/.test(c.e) ? pretty(c.e) : '', nb ? localStr(nb.t) : c.t ? localStr(c.t) : '', (S.bcs[id] || []).join(' '), S.notes[id] ? S.notes[id].x : '', S.who, id, nb ? nb.t : c.t || '', '', (S.phs[id] || []).join(' ')];
   }).concat(S.extra.map(x => ['+', '', '', x.n || '', x.q == null ? '' : fmt(x.q), '', 'нет в списке', localStr(x.t), x.b || '', x.x || '', S.who, '', x.t, x.p == null ? '' : fmt(x.p), (x.ph || []).join(' ')]));
   const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
   const d = new Date(), base = `Пересчёт ${S.who} ${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}-${pad2(d.getMinutes())}`.replace(/[\\/:*?"<>|]/g, ''), name = base + '.csv';
-  const photos = S.extra.flatMap(x => x.ph || []), zip = photos.length && AB && AB.shareZip;   // есть фото — один zip: таблица + фото
+  const photos = [...S.extra.flatMap(x => x.ph || []), ...Object.values(S.phs).flat()], zip = photos.length && AB && AB.shareZip;   // есть фото — один zip: таблица + фото
   const file = new File([csv], name, {type: 'text/csv'});
   const n = rows.length, w = n % 10 === 1 && n % 100 !== 11 ? 'товар' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'товара' : 'товаров';
   const k = await ask(`Экспорт: ${n} ${w}`, ['Сохранить', 'Переслать']);
