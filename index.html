@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0c0c">
-<meta name="app-version" content="9">
+<meta name="app-version" content="10">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -303,7 +303,12 @@ let lastId = null;   // последний открытый товар: в сп�
 let curZone = null, pendingBc = null, cur = null, expr = '', scanMode = null, searching = false;
 
 /* ---------- helpers ---------- */
-const norm = s => String(s).toLowerCase().replace(/ё/g, 'е').replace(/[×х]/g, 'x');
+// поиск: «е27» = «E27», «15вт» = «15 Вт» = «15w», «6000к» = «6000 K»
+const HG = {'а': 'a', 'е': 'e', 'о': 'o', 'с': 'c', 'р': 'p', 'к': 'k', 'х': 'x', 'у': 'y', 'м': 'm', 'т': 't'};
+const HGR = new RegExp('[' + Object.keys(HG).join('') + ']', 'g');
+const norm = s => String(s).toLowerCase().replace(/ё/g, 'е').replace(/×/g, 'x')
+  .replace(/(\d)\s*(?:вт|w)(?![a-zа-я])/g, '$1w').replace(/(\d)\s*(?:лм|lm)(?![a-zа-я])/g, '$1lm')
+  .replace(/(\d)\s+(?=[a-zа-я])/g, '$1').replace(HGR, ch => HG[ch]);
 const fmt = q => (Math.round(q * 1000) / 1000).toString().replace('.', ',');
 const isInternal = b => b.length === 13 && b[0] === '2';
 // фото: в APK — из APK или из интернета с запасом в памяти телефона (это делает сама обёртка), на сайте — с сайта
@@ -402,7 +407,7 @@ const bcDone = it => hasBc(it) || !!S.nobc[it.id];   // код снят с уп�
 const taskDone = t => { const c = S.counts[t.id]; return !!c && localStr(c.t).slice(0, 10) >= t.since; };
 
 /* ---------- lists ---------- */
-function banner() { return pendingBc ? `<div class="banner"><span>Штрихкод ${esc(pendingBc)} → выберите товар</span><button id="bnX">✕</button></div>` : ''; }
+function banner() { return pendingBc ? `<div class="banner"><span>${esc(pendingBc)} не найден → выберите товар</span><button id="bnX">✕</button></div>` : ''; }
 function render() {
   if (!CAT) return;
   const q = $('#q').value.trim();
@@ -451,7 +456,11 @@ function renderExtras() {
 }
 function renderSearch(q) {
   const words = norm(q).split(/\s+/).filter(Boolean), res = [];
-  for (const it of CAT.items) if (words.every(w => it.h.includes(w))) { res.push(it); if (res.length >= 150) break; }
+  for (const it of CAT.items) if (words.every(w => it.h.includes(w))) res.push(it);
+  // ищем товар для отсканированного кода — сначала те, у кого заводского кода ещё нет
+  const hasF = it => !!(it.f || (S.bcs[it.id] || []).length);
+  if (pendingBc) res.sort((a, b) => hasF(a) - hasF(b));
+  res.length = Math.min(res.length, 150);
   $('#main').innerHTML = banner() + (res.length ? res.map(it => rowHtml(it, true, '', res.some(i => i.ph))).join('') : '<p class="empty">Ничего не найдено</p>') + '<button class="row addx" id="addX">＋ Нет в списке</button>';
 }
 function rowHtml(it, zone, sub, ps) {
@@ -813,10 +822,9 @@ function handleCode(code) {
   if (BC[code]) { if (pendingBc) { pendingBc = null; render(); } return openSheet(BC[code]); }
   notFound(code);
 }
-async function notFound(code) {
-  const i = await ask(`Штрихкод ${code}\nне найден`, ['Отмена', 'Нет в списке', 'Найти товар']);
-  if (i === 1) editExtra(null, {b: code});
-  if (i === 2) { pendingBc = code; render(); scrollTo(0, 0); $('#q').focus(); }
+// код не найден — сразу поиск: выбрали товар → код привязан и открыт подсчёт; не нашли → «Нет в списке» с этим кодом
+function notFound(code) {
+  pendingBc = code; render(); scrollTo(0, 0); $('#q').focus();
 }
 
 /* ---------- manual digits ---------- */
