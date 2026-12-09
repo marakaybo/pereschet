@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0c0c">
-<meta name="app-version" content="10">
+<meta name="app-version" content="11">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -90,6 +90,9 @@ h3{grid-column:1/-1;position:sticky;top:68px;z-index:2;margin:0;padding:12px 6px
 .row .t{flex:1;min-width:0;margin:0 4px}
 .row .nm{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:17px;font-weight:600;line-height:1.22}
 .row .nm.s{font-weight:700}
+.pick .row .nm{-webkit-line-clamp:unset;display:block}
+.row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chip.try{border-style:dashed}
 .row .ar{display:block;margin-top:3px;color:var(--mute);font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zt{margin-right:6px;font:700 13px var(--fd);color:var(--zc)}
 .row .ft{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 4px;padding-top:8px;border-top:1px solid var(--sep)}
@@ -300,6 +303,7 @@ function store() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (
 
 let CAT = null, BY = {}, BC = {}, ZN = {}, ZORD = {}, TASKS = [], NEWS = [], NOBC = [];
 let lastId = null;   // последний открытый товар: в списке — жёлтая рамка, как выбранная плитка в кассе
+let tryBc = null;   // код ждёт «Сохранить» в открытой карточке
 let curZone = null, pendingBc = null, cur = null, expr = '', scanMode = null, searching = false;
 
 /* ---------- helpers ---------- */
@@ -412,7 +416,7 @@ function render() {
   if (!CAT) return;
   const q = $('#q').value.trim();
   document.body.classList.toggle('deep', !!q || !!curZone);
-  $('#main').className = q || curZone ? 'items' : '';
+  $('#main').className = (q || curZone ? 'items' : '') + (pendingBc ? ' pick' : '');
   if (q) return renderSearch(q);
   if (curZone) return renderZone(curZone);
   renderZones();
@@ -470,7 +474,7 @@ function rowHtml(it, zone, sub, ps) {
   const q = c ? (c.e === 'нет' ? '<span class="q n">нет</span>' : `<span class="q">${fmt(c.q)}<small> ${esc(it.u)}</small></span>`) : '';
   const ar = [it.a, sub].filter(Boolean).join(' · ');
   const ph = it.ph ? imHtml(phUrl(it), 1) : ps ? `<span class="im no">${NOIMG}</span>` : '';
-  return `<button class="row${c ? ' done' : skip ? ' skip' : need ? ' need' : ''}${it.id === lastId ? ' on' : ''}" data-id="${it.id}"${zone ? ' data-zone="1"' : ''}${sub ? ` data-sub="${esc(sub)}"` : ''}${ps ? ' data-ps="1"' : ''}>${ph}<span class="t"><span class="nm${it.s ? ' s' : ''}">${zone ? `<span class="zt">${esc(it.z)}</span>` : ''}${esc(title(it))}</span>${ar ? `<span class="ar">${esc(ar)}</span>` : ''}</span><span class="ft">${tag}${q}</span></button>`;
+  return `<button class="row${c ? ' done' : skip ? ' skip' : need ? ' need' : ''}${it.id === lastId ? ' on' : ''}" data-id="${it.id}"${zone ? ' data-zone="1"' : ''}${sub ? ` data-sub="${esc(sub)}"` : ''}${ps ? ' data-ps="1"' : ''}>${ph}<span class="t"><span class="nm${it.s ? ' s' : ''}">${zone ? `<span class="zt">${esc(it.z)}</span>` : ''}${esc(pendingBc ? it.n : title(it))}</span>${ar ? `<span class="ar">${esc(ar)}</span>` : ''}</span><span class="ft">${tag}${q}</span></button>`;
 }
 function updateRow(id) {
   const el = document.querySelector(`.row[data-id="${id}"]`);
@@ -486,10 +490,25 @@ $('#main').addEventListener('click', e => {
   const r = e.target.closest('.row');
   if (r) {
     const id = r.dataset.id;
-    if (pendingBc) { const code = pendingBc; pendingBc = null; addBc(id, code); toast('Штрихкод добавлен'); render(); }
+    if (lpFired) { lpFired = false; return; }
+    tryBc = pendingBc ? {id, code: pendingBc} : null;
     openSheet(id);
   }
 });
+// удержание строки — полное название; на выбор товара и подсчёт не влияет
+let lpT = null, lpFired = false, lpXY = null;
+$('#main').addEventListener('pointerdown', e => {
+  const r = e.target.closest('.row[data-id]'); if (!r) return;
+  lpFired = false; lpXY = [e.clientX, e.clientY]; clearTimeout(lpT);
+  lpT = setTimeout(() => {
+    const it = BY[r.dataset.id]; if (!it) return; lpFired = true;
+    if (navigator.vibrate) navigator.vibrate(15);
+    ask([it.n, [it.a, it.c && '№ ' + it.c].filter(Boolean).join(' · ')].filter(Boolean).join('\n'), ['Закрыть'], '', 0);
+  }, 450);
+});
+['pointerup', 'pointercancel'].forEach(t => $('#main').addEventListener(t, () => clearTimeout(lpT)));
+$('#main').addEventListener('pointermove', e => { if (lpXY && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 10) clearTimeout(lpT); });
+$('#main').addEventListener('contextmenu', e => { if (e.target.closest('.row')) e.preventDefault(); });
 function openZone(z) {
   curZone = z; render(); scrollTo(0, 0);
   pushLayer(() => { curZone = null; render(); scrollTo(0, 0); });
@@ -530,7 +549,12 @@ function openSheet(id) {
   $('#sheet').hidden = false; document.body.classList.add('lock');
   pushLayer(closeSheet);
 }
-function closeSheet() { $('#sheet').hidden = true; unlock(); if (cur) updateRow(cur.id); cur = null; if (!curZone && !$('#q').value.trim()) render(); }
+function closeSheet() {
+  $('#sheet').hidden = true; unlock(); tryBc = null;   // назад без «Сохранить» — код не привязан, можно выбрать другой товар
+  const wasPick = $('#main').classList.contains('pick');
+  if (cur) updateRow(cur.id); cur = null;
+  if ((!curZone && !$('#q').value.trim()) || (wasPick && !pendingBc)) render();
+}
 function evalE(it, e) {
   if (!e) return {q: null};
   if (e === 'нет') return {q: 0};
@@ -589,19 +613,26 @@ function press(k) {
   drawDisp();
 }
 $('#sPad').addEventListener('click', e => { const b = e.target.closest('.key'); if (b && !b.disabled) press(b.dataset.k); });
+function commitTry() {   // «Сохранить»/«Нет» подтверждают товар — тогда код и привязывается
+  if (!tryBc || !cur || tryBc.id !== cur.id) return;
+  const {id, code} = tryBc; tryBc = null; pendingBc = null; addBc(id, code); return true;
+}
 function saveExpr() {
   const it = cur, c = S.counts[it.id];
+  if (expr && (evalE(it, expr).err || evalE(it, expr).q == null)) return;
+  const bcAdded = commitTry(), bcT = bcAdded ? ' · штрихкод добавлен' : '';
   if (!expr) {
-    if (c) { delete S.counts[it.id]; S.log.push([it.id, '', null, new Date().toISOString()]); store(); toast('Убрано'); }
+    if (c) { delete S.counts[it.id]; S.log.push([it.id, '', null, new Date().toISOString()]); store(); toast('Убрано' + bcT); }
+    else if (bcAdded) toast('Штрихкод добавлен');
     back(); return;
   }
   const {q, err} = evalE(it, expr);
   if (err || q == null) return;
-  if (c && c.e === expr) { back(); return; }
+  if (c && c.e === expr) { if (bcAdded) toast('Штрихкод добавлен'); back(); return; }
   const t = new Date().toISOString();
   S.counts[it.id] = {e: expr, q, t, n: it.n, a: it.a, c: it.c, z: it.z, u: it.u};
   S.log.push([it.id, expr, q, t]); if (S.log.length > 1500) S.log.splice(0, 500);
-  store(); toast(expr === 'нет' ? 'Отмечено: нет' : `Сохранено: ${fmt(q)} ${it.u}`); back();
+  store(); toast((expr === 'нет' ? 'Отмечено: нет' : `Сохранено: ${fmt(q)} ${it.u}`) + bcT); back();
 }
 $('#sSave').onclick = saveExpr;
 $('#sNo').onclick = () => { expr = 'нет'; saveExpr(); };
@@ -609,6 +640,7 @@ function drawBcs() {
   const it = cur, fac = it.b.filter(b => !isInternal(b)), mine = S.bcs[it.id] || [];
   $('#sBc').innerHTML = fac.map(b => `<span class="chip">${esc(b)}</span>`).join('') +
     mine.map(b => `<span class="chip new">${esc(b)}<button data-rm="${esc(b)}" aria-label="Убрать">✕</button></span>`).join('') +
+    (tryBc && tryBc.id === it.id ? `<span class="chip new try">＋ ${esc(tryBc.code)}</span>` : '') +
     (fac.length || mine.length || S.counts[it.id] ? `<button class="scanbtn plain" id="sScan">📷 Штрихкод</button>` : '') +
     (S.notes[it.id] ? `<button class="act on" id="sNote">📝 ${esc(S.notes[it.id].x)}</button>` : '<button class="act" id="sNote">📝 Заметка</button>');
   drawNeed();
@@ -616,7 +648,7 @@ function drawBcs() {
 // Нет штрихкода и ещё не посчитан: сначала снять код с коробки (без кода товар не пробьют через МойСклад — считать его пока незачем).
 // «На коробке нет» — товар в список «напечатать наклейку», без количества.
 function drawNeed() {
-  const it = cur, need = !hasBc(it) && !S.counts[it.id], marked = !!S.nobc[it.id];
+  const it = cur, need = !hasBc(it) && !S.counts[it.id] && !(tryBc && tryBc.id === it.id), marked = !!S.nobc[it.id];
   $('#sNeed').hidden = !need; $('#sDisp').hidden = need; $('#sPad').hidden = need; $('#sSave').hidden = need;
   if (need) { $('#sNeedT').textContent = marked ? 'Нет штрихкода на коробке' : 'Нет штрихкода'; $('#nNone').textContent = marked ? 'Отменить' : 'На коробке нет'; }
 }
@@ -824,7 +856,7 @@ function handleCode(code) {
 }
 // код не найден — сразу поиск: выбрали товар → код привязан и открыт подсчёт; не нашли → «Нет в списке» с этим кодом
 function notFound(code) {
-  pendingBc = code; render(); scrollTo(0, 0); $('#q').focus();
+  pendingBc = code; render(); scrollTo(0, 0); $('#q').focus(); $('#q').select();
 }
 
 /* ---------- manual digits ---------- */
