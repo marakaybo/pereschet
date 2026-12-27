@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0c0c">
-<meta name="app-version" content="14">
+<meta name="app-version" content="15">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -142,10 +142,13 @@ h3{grid-column:1/-1;position:sticky;top:var(--hh);z-index:2;margin:0;padding:12p
 :root.vlist .zh,:root.vlist .banner{margin-bottom:8px}
 
 /* низ: чёрная полоса; Сканировать — посередине */
-.foot{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:1fr 1fr 1.45fr 1fr 1fr;align-items:center;gap:2px;padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:var(--blk);border-top:1px solid #222}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.45fr) minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:2px;padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:var(--blk);border-top:1px solid #222}
 .nb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:58px;border-radius:12px;font-size:12px;font-weight:700;color:#c8c8c8;white-space:nowrap}
 .nb svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nb:active{background:#1f1f1f;color:#fff}
+#fSend{position:relative;font-size:11.5px}
+#fSend b{position:absolute;top:2px;left:calc(50% + 6px);min-width:21px;height:21px;padding:0 6px;border-radius:11px;background:var(--acc);color:var(--blk);font:700 13px/21px var(--f);text-align:center}
+#fSend.ok{color:#6fd08c}
 .nb.pri{height:62px;margin:0 2px;border-radius:16px;background:var(--acc);color:var(--blk);font-size:13px}
 .nb.pri svg{width:28px;height:28px;stroke-width:2.2}
 .big{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:62px;border-radius:14px;font-size:20px;font-weight:700;padding:0 10px;white-space:nowrap}
@@ -281,7 +284,7 @@ h3{grid-column:1/-1;position:sticky;top:var(--hh);z-index:2;margin:0;padding:12p
   <button class="nb" id="fNew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новый</button>
   <button class="nb" id="fHist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>История</button>
   <button class="nb pri" id="fScan"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>Сканировать</button>
-  <button class="nb" id="fSend"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>Экспорт</button>
+  <button class="nb" id="fSend"></button>
   <button class="nb" id="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Меню</button>
 </div>
 
@@ -358,17 +361,20 @@ const NATIVE = !!(AB && typeof AB.scan === 'function');   // новый APK: с�
 let S; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
 S.phs = S.phs || {};   // фото, снятые на пересчёте к товарам из списка: {id: [имя файла]}
 S.counts = S.counts || {}; S.bcs = S.bcs || {}; S.log = S.log || []; S.who = S.who || ''; S.notes = S.notes || {}; S.extra = S.extra || []; S.nobc = S.nobc || {};
+S.sent = S.sent || {}; S.files = S.files || {}; S.run = S.run || newRun();   // sending to the shop's server, see «sending»
 // откуда брать свежий список: в APK — адрес сайта из сборки, на сайте — тот же сайт
 const ONLINE = AB && AB.onlineBase ? AB.onlineBase() : '';
 const APPV = (document.querySelector('meta[name=app-version]') || {}).content || '';
 function unlock() { if (['#sheet', '#scan', '#dig', '#xf', '#hist'].every(s => $(s).hidden)) document.body.classList.remove('lock'); }
-function store() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Память телефона заполнена'); } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Память телефона заполнена'); } }
+function store() { save(); drawSend(); later(HOLD + 200); }   // every change goes to the server by itself, about a minute later
+function newRun() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
 
 let CAT = null, BY = {}, BC = {}, ZN = {}, ZORD = {}, TASKS = [], NEWS = [], NOBC = [];
 let lastId = null;   // последний открытый товар: в списке — жёлтая рамка, как выбранная плитка в кассе
 let tryBc = null;
 let loop = false;               // карточку открыли сканом камеры — после «Сохранить» снова сканер
-let base = '', addMode = false; // уже посчитано: base — прошлое количество; addMode — новое число прибавляется   // код ждёт «Сохранить» в открытой карточке
+let stale = false, base = '', addMode = false; // уже посчитано: base — прошлое количество; addMode — новое число прибавляется   // код ждёт «Сохранить» в открытой карточке
 let curZone = null, pendingBc = null, cur = null, expr = '', scanMode = null, searching = false;
 
 /* ---------- helpers ---------- */
@@ -627,7 +633,7 @@ $('#back').onclick = () => back();
 const KEYS = ['7', '8', '9', '⌫', '4', '5', '6', 'C', '1', '2', '3', '+', ',', '0', 'у', 'к'];
 function openSheet(id, fix) {
   const it = BY[id]; if (!it) return;
-  cur = it; const c = S.counts[id]; expr = ''; base = c ? c.e : ''; addMode = !!c && !fix && c.e !== 'нет';
+  cur = it; const c = S.counts[id]; expr = ''; base = c ? c.e : ''; stale = !!c && !fix && Date.now() - new Date(c.t) > 12 * 3600e3; addMode = !!c && !fix && !stale && c.e !== 'нет';   // the number of another day is replaced, not added to
   if (lastId !== id) { document.querySelectorAll('.row.on').forEach(e => e.classList.remove('on')); lastId = id; }
   $('#sNm').textContent = title(it);
   $('#sFull').textContent = it.s ? it.n : ''; $('#sFull').hidden = !it.s;
@@ -683,7 +689,7 @@ function drawDisp() {
   if (c) w.innerHTML = `<span>Было <b>${c.e === 'нет' ? 'нет' : fmt(c.q) + ' ' + esc(it.u)}</b><small>${shortWhen(c.t)}</small></span><span class="seg"><button data-m="1" class="${addMode ? 'on' : ''}"${c.e === 'нет' ? ' disabled' : ''}>＋ Добавить</button><button data-m="0" class="${addMode ? '' : 'on'}">Заменить</button></span>`;
   const b = $('#sSave');
   if (addMode && !expr) { b.textContent = 'Готово'; b.className = 'big plain'; b.disabled = false; }
-  else if (!full && c) { b.textContent = 'Убрать'; b.className = 'big warn'; b.disabled = false; }
+  else if (!full && c && !stale) { b.textContent = 'Убрать'; b.className = 'big warn'; b.disabled = false; }
   else { b.textContent = 'Сохранить'; b.className = 'big pri'; b.disabled = !full || !!err; }
 }
 $('#sWas').addEventListener('click', e => { const m = e.target.closest('[data-m]'); if (!m || m.disabled) return; addMode = m.dataset.m === '1'; drawDisp(); });
@@ -722,20 +728,25 @@ function fin(msg) {   // закрыть карточку; если её откр
   const l = loop; loop = false;
   back(l ? () => openScanner({kind: 'find', msg: msg || ''}) : null);
 }
-function saveExpr() {
-  const it = cur, c = S.counts[it.id], full = fullE();
+function odd(it, q) {   // a digit too many or too few? The rough range comes from the server; without it the number of an earlier day is the measure
+  const c = S.counts[it.id], old = stale && c.q > 0, [lo, hi] = RANGE[it.id] || [0, 0];
+  return q > 0 && (hi ? q > hi : old && q > Math.max(10, c.q * 5)) || q > 0 && (lo ? q < lo : !hi && old && c.q >= 20 && q < c.q / 8);
+}
+async function saveExpr() {
+  const it = cur; if (!it) return; const c = S.counts[it.id], full = fullE();
   if (full && (evalE(it, full).err || evalE(it, full).q == null)) return;
+  if (full && full !== (c && c.e) && odd(it, evalE(it, full).q) && (await ask(`${fmt(evalE(it, full).q)} ${it.u} — верно?`, ['Исправить', 'Верно'], '', 0) !== 1 || cur !== it)) return;
   const bcAdded = commitTry(), bcT = bcAdded ? ' · штрихкод добавлен' : '';
   if (addMode && !expr) { if (bcAdded) toast('Штрихкод добавлен'); fin(); return; }
   if (!full) {
-    if (c) { delete S.counts[it.id]; S.log.push([it.id, '', null, new Date().toISOString()]); store(); toast('Убрано' + bcT); }
+    if (c && !stale) { delete S.counts[it.id]; S.log.push([it.id, '', null, new Date().toISOString()]); store(); toast('Убрано' + bcT); }
     else if (bcAdded) toast('Штрихкод добавлен');
     fin(); return;
   }
   const {q} = evalE(it, full);
   if (c && c.e === full) { if (bcAdded) toast('Штрихкод добавлен'); fin(); return; }
   const t = new Date().toISOString();
-  S.counts[it.id] = {e: full, q, t, n: it.n, a: it.a, c: it.c, z: it.z, u: it.u};
+  S.counts[it.id] = {e: full, q, t, n: it.n, a: it.a, c: it.c, z: it.z, u: it.u, w: S.who};
   S.log.push([it.id, full, q, t]); if (S.log.length > 1500) S.log.splice(0, 500);
   const msg = (full === 'нет' ? 'Отмечено: нет' : `Сохранено: ${fmt(q)} ${it.u}`) + bcT;
   store(); toast(msg); fin(msg + ' · ' + title(it));
@@ -884,7 +895,7 @@ $('#xSave').onclick = () => {
   if ((p != null && !(p >= 0)) || (q != null && !(q >= 0))) { toast('Цена и количество — числом'); return; }
   let x = XF.x;
   if (!x) { x = {k: Date.now().toString(36) + Math.random().toString(36).slice(2, 6)}; S.extra.push(x); }
-  Object.assign(x, {n, p, q, x: note, b: XF.b, ph: XF.ph, t: new Date().toISOString()});
+  Object.assign(x, {n, p, q, x: note, b: XF.b, ph: XF.ph, t: new Date().toISOString(), w: S.who});
   if (XF.removed.length && AB && AB.dropPhotos) AB.dropPhotos(XF.removed.join(' '));
   if (pendingBc && x.b === pendingBc) pendingBc = null;
   XF.saved = true; store(); toast('Записано');
@@ -1118,25 +1129,26 @@ $('#menu').onclick = async () => {
   if (pick === 'Тёмная тема' || pick === 'Светлая тема') { root.dataset.theme = light ? 'dark' : 'light'; try { localStorage.setItem('pereschet-theme', root.dataset.theme); } catch (e) {} }
   if (pick === 'Плитки' || pick === 'Список') { root.classList.toggle('vlist', !list); try { localStorage.setItem('pereschet-view', list ? 'grid' : 'list'); } catch (e) {} }
   if (pick === 'Обновить список') { refreshOnline(true); if (AB && AB.checkApp) AB.checkApp(); }
-  if (pick === 'Очистить всё' && await ask('Удалить с телефона все подсчёты и новые штрихкоды? Это не отменить.', ['Отмена', 'Удалить'], '', 0) === 1) {
+  if (pick === 'Очистить всё' && S.key && left()) await Promise.race([push(true), new Promise(r => setTimeout(r, 4000))]);
+  if (pick === 'Очистить всё' && await ask((left() ? `Не отправлено: ${left()}\n` : '') + 'Удалить с телефона все подсчёты и новые штрихкоды? Это не отменить.', ['Отмена', 'Удалить'], '', 0) === 1) {
     const ph = [...S.extra.flatMap(x => x.ph || []), ...Object.values(S.phs).flat()]; if (ph.length && AB && AB.dropPhotos) AB.dropPhotos(ph.join(' '));
-    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; S.nobc = {}; S.phs = {}; S.clearedAt = new Date().toISOString(); store(); index(); render(); toast('Очищено');
+    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; S.nobc = {}; S.phs = {}; S.sent = {}; S.files = {}; S.run = newRun(); S.clearedAt = new Date().toISOString(); store(); index(); render(); toast('Очищено');
   }
 };
 
 /* ---------- export ---------- */
 function csvCell(v) { v = String(v ?? ''); return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-$('#fSend').onclick = async () => {
+async function toFile() {
   const ids = [...new Set([...Object.keys(S.counts), ...Object.keys(S.bcs).filter(id => S.bcs[id].length), ...Object.keys(S.notes), ...Object.keys(S.nobc).filter(id => !S.counts[id]), ...Object.keys(S.phs).filter(id => S.phs[id].length)])];
   if (!ids.length && !S.extra.length) { toast('Пока ничего не посчитано'); return; }
   const rec = id => { const it = BY[id] || {}, c = S.counts[id] || {}; return {it, c, z: it.z || c.z || '', n: it.n || c.n || ''}; };
   ids.sort((a, b) => { const A = rec(a), B = rec(b); return (ZORD[A.z] ?? 99) - (ZORD[B.z] ?? 99) || A.n.localeCompare(B.n, 'ru'); });
-  const head = ['Зона', 'Код', 'Артикул', 'Товар', 'Количество', 'Ед', 'Как посчитано', 'Время подсчёта', 'Новый штрихкод', 'Заметка', 'Кто', 'id', 'utc', 'Цена на ценнике', 'Фото'];
+  const head = ['Зона', 'Код', 'Артикул', 'Товар', 'Количество', 'Ед', 'Как посчитано', 'Время подсчёта', 'Новый штрихкод', 'Заметка', 'Кто', 'id', 'utc', 'Цена на ценнике', 'Фото', 'Ключ'];   // Ключ: the server takes the same file, or the same count from the phone, only once
   const rows = ids.map(id => {
     const {it, c, z, n} = rec(id);
     const nb = !c.t && S.nobc[id];   // «на коробке нет»: без количества
-    return [z, it.c || c.c, it.a || c.a, n, c.q == null ? '' : fmt(c.q), it.u || c.u, nb ? 'нет штрихкода на коробке' : c.e && !/^\d+(,\d+)?$/.test(c.e) ? pretty(c.e) : '', nb ? localStr(nb.t) : c.t ? localStr(c.t) : '', (S.bcs[id] || []).join(' '), S.notes[id] ? S.notes[id].x : '', S.who, id, nb ? nb.t : c.t || '', '', (S.phs[id] || []).join(' ')];
-  }).concat(S.extra.map(x => ['+', '', '', x.n || '', x.q == null ? '' : fmt(x.q), '', 'нет в списке', localStr(x.t), x.b || '', x.x || '', S.who, '', x.t, x.p == null ? '' : fmt(x.p), (x.ph || []).join(' ')]));
+    return [z, it.c || c.c, it.a || c.a, n, c.q == null ? '' : fmt(c.q), it.u || c.u, nb ? 'нет штрихкода на коробке' : c.e && !/^\d+(,\d+)?$/.test(c.e) ? pretty(c.e) : '', nb ? localStr(nb.t) : c.t ? localStr(c.t) : '', (S.bcs[id] || []).join(' '), S.notes[id] ? S.notes[id].x : '', c.w || S.who, id, nb ? nb.t : c.t || '', '', (S.phs[id] || []).join(' '), S.run];
+  }).concat(S.extra.map(x => ['+', '', '', x.n || '', x.q == null ? '' : fmt(x.q), '', 'нет в списке', localStr(x.t), x.b || '', x.x || '', x.w || S.who, '', x.t, x.p == null ? '' : fmt(x.p), (x.ph || []).join(' '), S.run + ' ' + x.k]));
   const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
   const d = new Date(), base = `Пересчёт ${S.who} ${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}-${pad2(d.getMinutes())}`.replace(/[\\/:*?"<>|]/g, ''), name = base + '.csv';
   const photos = [...S.extra.flatMap(x => x.ph || []), ...Object.values(S.phs).flat()], zip = photos.length && AB && AB.shareZip;   // есть фото — один zip: таблица + фото
@@ -1155,7 +1167,120 @@ $('#fSend').onclick = async () => {
     try { await navigator.share({files: [file], title: name}); } catch (e) { if (e.name === 'AbortError') return; download(); }
   } else download();
   S.lastExport = new Date().toISOString(); store();
+}
+
+/* ---------- sending ----------
+   Everything counted goes to the shop's own server by itself while the app is open. S.sent is the ledger of what the server has confirmed: key -> mark.
+   What differs from the ledger is not sent yet; what is in the ledger but no longer here was removed. No connection: nothing is lost, it goes next time.
+   The phone keeps its own key (S.key), got once for a name and PIN; the key can only send counts, and the PIN is not kept. The server gives no stock numbers back. */
+const HOLD = 60e3;   // a slip is corrected within a minute: only the last number leaves the phone
+const SRV = localStorage.getItem('pereschet-server') || 'https://marakaybov1.fvds.ru';   // temporary, until tb-centr.ru is unblocked in Russia; the other address is for trials
+class Refused extends Error { constructor(t, code) { super(t); this.code = code; } }
+async function srv(path, body, wait = 30e3) {
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), wait);
+  try {
+    const raw = body instanceof Blob, r = await fetch(SRV + '/api/phone/' + path, {method: 'POST', signal: ac.signal, credentials: 'omit', headers: {'Content-Type': raw ? 'image/jpeg' : 'application/json', ...(S.key ? {'X-Phone-Key': S.key} : {})}, body: raw ? body : JSON.stringify(body)});
+    const o = await r.json(); if (!r.ok) throw new Refused(o.error || '', r.status);
+    return o;
+  } finally { clearTimeout(tm); }
+}
+function mine() {   // key -> [mark, what to send]
+  const m = {}, nm = id => (BY[id] || S.counts[id] || {}).n || '', at = {};
+  for (const r of S.log) if (r[1] === 'ШК') at[r[0] + ':' + r[2]] = r[3];
+  for (const id in S.counts) { const c = S.counts[id]; m['c:' + id] = [c.t, {id, t: c.t, q: c.q, e: c.e, u: c.u, n: c.n, w: c.w || S.who}]; }
+  for (const id in S.bcs) for (const b of S.bcs[id]) { const t = at[id + ':' + b] || ''; m[`b:${id}:${b}`] = [t || 1, {id, t, b, n: nm(id), w: S.who}]; }
+  for (const id in S.notes) m['n:' + id] = [S.notes[id].t, {id, t: S.notes[id].t, x: S.notes[id].x, n: nm(id), w: S.who}];
+  for (const id in S.nobc) if (!S.counts[id]) m['z:' + id] = [S.nobc[id].t, {id, t: S.nobc[id].t, n: nm(id), w: S.who}];
+  for (const id in S.phs) for (const f of S.phs[id]) m['p:' + f] = [1, {id, t: '', n: nm(id), w: S.who}, [f]];
+  for (const x of S.extra) m['x:' + x.k] = [x.t, {t: x.t, n: x.n, p: x.p, q: x.q, x: x.x, b: x.b, w: x.w || S.who}, x.ph || []];
+  return m;
+}
+function todo(all) {   // all: also what was changed less than a minute ago
+  const m = mine(), now = Date.now(), items = []; let wait = 0;   // wait: ms until the next one may go
+  for (const k in m) if (S.sent[k] !== m[k][0]) {
+    const age = now - new Date(m[k][0]), w = !all && age >= 0 && age < HOLD ? HOLD - age : 0;
+    if (w) wait = Math.min(wait || w, w); else items.push([k, ...m[k]]);
+  }
+  return {items, wait, gone: Object.keys(S.sent).filter(k => !m[k])};
+}
+const left = () => { const t = todo(true); return t.items.length + t.gone.length; };
+function drawSend() {
+  const b = $('#fSend'), n = left(), ok = S.key && !n;
+  const p = !S.key ? 'M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4' : ok ? 'M5 12.5l5 5L19.5 7' : 'M12 20V5M6 11l6-6 6 6';
+  b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>${!S.key ? 'Войти' : ok ? 'Отправлено' : 'Отправить'}${n ? `<b>${n > 999 ? '999+' : n}</b>` : ''}`;
+  b.classList.toggle('ok', !!ok);
+}
+let sendT = 0, sendAt = 0, sending = null, pause = 0;
+function later(ms) {   // the earliest moment wins
+  if (!S.key || sendT && sendAt <= Date.now() + ms) return;
+  clearTimeout(sendT); sendAt = Date.now() + ms; sendT = setTimeout(() => { sendT = 0; push(); }, ms);
+}
+function push(all) {
+  if (sending) return all ? sending.then(() => push(true)) : sending;
+  return sending = send(all).finally(() => { sending = null; drawSend(); const w = todo().wait; if (w) later(w + 200); });   // no connection: send() has set its own pause
+}
+async function send(all) {   // -> '' or why not
+  if (!S.key) return 'Войдите';
+  clearTimeout(sendT); sendT = 0;
+  try {
+    for (;;) {
+      const run = S.run, t = todo(all), part = t.items.slice(0, 150), gone = t.gone.slice(0, 300), items = [];
+      if (!part.length && !gone.length) { pause = 0; return ''; }
+      for (const [k, mark, o, ph] of part) {
+        for (const f of ph || []) if (S.files[f] === undefined) {
+          let b = null; try { const r = await fetch(npUrl(f)); if (r.ok) b = await r.blob(); } catch (e) {}
+          let got = ''; if (b) try { got = (await srv('photo', b, 90e3)).f; } catch (e) { if (e.code !== 400) throw e; }   // a file that is no longer on the phone or is not a photo must not hold the rest
+          if (S.run !== run) return ''; S.files[f] = got; save();
+        }
+        const fs = (ph || []).map(f => S.files[f]).filter(Boolean);
+        items.push([k, mark, k[0] === 'p' ? {...o, k, f: fs[0] || ''} : ph ? {...o, k, ph: fs} : {...o, k}]);
+      }
+      await srv('count', {run, now: Date.now(), items: items.map(x => x[2]), gone});
+      if (S.run !== run) return '';   // «Очистить всё» was pressed meanwhile
+      items.forEach(([k, mark]) => { S.sent[k] = mark; }); gone.forEach(k => { delete S.sent[k]; }); S.lastSent = new Date().toISOString(); save(); drawSend();
+    }
+  } catch (e) {
+    if (e.code === 401) { delete S.key; save(); return e.message || 'Войдите'; }
+    pause = Math.min(300e3, (pause || 15e3) * 2); later(pause);
+    return e instanceof Refused && e.message ? e.message : 'Нет связи';
+  }
+}
+async function login(first) {
+  for (;;) {
+    const r = await ask('Вход', [first ? 'Позже' : 'Файл', 'Войти'], `<input id="lgN" maxlength="60" placeholder="Имя" aria-label="Имя" value="${esc(S.login || S.who)}" autocomplete="off"><input id="lgP" type="password" inputmode="numeric" maxlength="12" placeholder="PIN" aria-label="PIN" autocomplete="off">`);
+    if (r === 0 && !first) return toFile();
+    if (!r || !r.vals) return;
+    const [name, pin] = r.vals.map(x => x.trim()); if (!name || !pin) { toast('Нужны имя и PIN'); continue; }
+    let o; try { delete S.key; o = await srv('login', {name, pin}); } catch (e) { toast(e instanceof Refused ? e.message : 'Нет связи'); if (e instanceof Refused) { S.login = name; continue; } return; }
+    const n = Object.values(S.counts).filter(c => Date.now() - new Date(c.t) > 12 * 3600e3).length, fresh = !S.asked;
+    S.login = o.name; S.asked = 1; if (!S.who) S.who = o.name;
+    if (fresh && n) {   // counted before the phone could send: only the person knows whether these numbers are still true
+      const d = new Date(Math.min(...Object.values(S.counts).map(c => +new Date(c.t)))).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'});
+      const a = await ask(`На телефоне подсчёты с ${d}: ${Object.keys(S.counts).length}`, ['Не отправлять', 'Отправить'], '', 0);
+      if (a == null) return;
+      if (a === 0) { const m = mine(); for (const k in m) S.sent[k] = m[k][0]; }
+    }
+    S.key = o.key; save(); drawSend(); toast('Вход: ' + o.name); getRanges(true); push(true); return;
+  }
+}
+$('#fSend').onclick = async () => {
+  if (!S.key) return login();
+  if (!left()) { if (await ask(S.lastSent ? 'Отправлено ' + shortWhen(S.lastSent) : 'Пока ничего не посчитано', S.lastSent ? ['Файл', 'Закрыть'] : ['Закрыть']) === 0 && S.lastSent) toFile(); return; }
+  toast('Отправляю'); const e = await push(true);
+  if (!e) toast('Отправлено'); else if (!S.key) { toast(e); login(); }
+  else if (await ask(`${e}\nНе отправлено: ${left()}`, ['Файл', 'Закрыть']) === 0) toFile();
 };
+addEventListener('online', () => later(500));
+document.addEventListener('visibilitychange', () => { if (S.key && left()) push(document.hidden); });   // the app is being closed: do not wait for the minute
+/* What number is plausible for a good: {id: [low, high]}, rough on purpose. Private: comes with the phone's key, kept in the phone, never on the public site. */
+let RANGE = {};
+async function getRanges(now) {
+  try {
+    const c = await caches.open('pereschet-data'), r = await c.match('ranges.json'); if (r) RANGE = await r.json();
+    if (!S.key || !now && r && Date.now() - (S.rangeAt || 0) < 12 * 3600e3) return;
+    const o = await srv('ranges', {}); RANGE = o; await c.put('ranges.json', new Response(JSON.stringify(o), {headers: {'Content-Type': 'application/json'}})); S.rangeAt = Date.now(); save();
+  } catch (e) {}
+}
 
 /* ---------- start ---------- */
 (async () => {
@@ -1163,7 +1288,10 @@ $('#fSend').onclick = async () => {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if (await loadCatalog()) render();
   if (AB && AB.booted) AB.booted(APPV);   // APK: экран загрузился — обновление экрана годное
+  save(); drawSend();
+  if (!S.key && !S.who) await login(true);
   if (!S.who) askWho(true);
+  getRanges(); later(1000);
   refreshOnline(false);
 })();
 </script>
