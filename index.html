@@ -2,9 +2,9 @@
 <html lang="ru" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0c0c">
-<meta name="app-version" content="15">
+<meta name="app-version" content="16">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Пересчёт</title>
@@ -25,6 +25,7 @@
   --soft:#3a3200;--soft-t:#ffd84d;--grey:#333;--grey-t:#c4c4c4;--ovl:rgb(0 0 0/.62)}
 :root[data-theme=dark] input::placeholder{color:#8c8c8c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{touch-action:manipulation}   /* two quick taps are two digits, not a zoom (iPhone) */
 html,body{margin:0;background:var(--page);color:var(--ink);font:600 18px/1.3 var(--f)}
 body.lock{overflow:hidden}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;transition:transform .06s}
@@ -231,6 +232,28 @@ h3{grid-column:1/-1;position:sticky;top:var(--hh);z-index:2;margin:0;padding:12p
 .scb #scTorch{flex:none;width:72px}
 .scb #scTorch.on{background:var(--acc);border-color:var(--acc);color:var(--blk)}
 
+.file{position:relative;overflow:hidden;cursor:pointer}
+.file input{position:absolute;inset:0;opacity:0;font-size:60px;width:100%;height:100%}
+.dlg.col .bb .big{white-space:normal;font-size:16px;line-height:1.2;padding:8px 12px;min-height:54px}
+
+/* digits: goods found by the last digits; a shelf by voice or photo */
+#dHit{flex:none;padding:0 10px}
+#dHit button,.yr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:var(--ink);border-bottom:1px solid var(--sep)}
+#dHit button{min-height:54px;padding:6px 4px;font-size:16px;font-weight:600;line-height:1.22}
+#dHit img,.yr img{flex:none;width:44px;height:44px;border-radius:10px;object-fit:contain;background:#fff}
+.key.rec,.big.rec{background:var(--warn)!important;border-color:var(--warn)!important;color:var(--bg)!important}
+.yr{padding:8px 4px;min-height:64px}
+.yr .yn{flex:1;min-width:0;text-align:left;font-size:16px;font-weight:600;line-height:1.22}
+.yr .yn small{display:block;margin-top:2px;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yr .yn .tag{margin-top:4px;background:var(--acc);color:var(--blk)}
+.yr input{flex:none;width:76px;height:48px;text-align:center;font:700 20px var(--fd);border:2px solid var(--fline);border-radius:12px;background:var(--field);color:var(--ink);padding:0}
+.yr input:focus{outline:none;border-color:var(--acc)}
+.yr input.bad{border-color:var(--warn)}
+.yr .yu{flex:none;width:24px;color:var(--mute);font-size:14px}
+#yT{padding:12px 4px;font-size:18px;font-weight:600;line-height:1.35;color:var(--mute)}
+#yT:empty{display:none}
+#say .sv .big{font-size:18px}
+
 /* диалоги — снизу; тап по затемнению закрывает */
 .dlgw{position:fixed;inset:0;z-index:40;background:var(--ovl);display:flex;align-items:flex-end;justify-content:center}
 .dlg{width:100%;max-width:560px;max-height:100dvh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
@@ -278,6 +301,7 @@ h3{grid-column:1/-1;position:sticky;top:var(--hh);z-index:2;margin:0;padding:12p
   <span class="logo" aria-hidden="true">Ц</span>
   <button class="hb" id="back" aria-label="Назад"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
   <label class="sbox"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="q" type="search" placeholder="Поиск" autocomplete="off" enterkeyhint="search"></label>
+  <button class="hb" id="hSay" aria-label="Полка голосом" title="Полка голосом"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg></button>
 </header>
 <main id="main"><p class="empty">Загрузка…</p></main>
 <div class="foot">
@@ -317,6 +341,7 @@ h3{grid-column:1/-1;position:sticky;top:var(--hh);z-index:2;margin:0;padding:12p
   <div id="scMsg"></div>
   <div class="scb">
     <button class="big" id="scTorch" aria-label="Фонарик" hidden><svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7zM8 7h8M12 13v2"/></svg></button>
+    <label class="big file" id="scPh" hidden>Фото<input type="file" accept="image/*" capture="environment" aria-label="Фото"></label>
     <button class="big" id="scDigits">Цифры</button>
     <button class="big" data-close>Отмена</button>
   </div>
@@ -328,8 +353,18 @@ h3{grid-column:1/-1;position:sticky;top:var(--hh);z-index:2;margin:0;padding:12p
     <div class="ttl"><div class="nm h">Цифры штрихкода</div></div>
   </div>
   <div class="disp" id="dDisp"></div>
+  <div id="dHit"></div>
   <div class="pad" id="dPad"></div>
-  <div class="sv"><button class="big pri" id="dOk">Готово</button></div>
+  <div class="sv"><button class="big plain" id="dSay">Голос</button><button class="big pri" id="dOk">Готово</button></div>
+</div>
+
+<div class="ov" id="say" hidden>
+  <div class="top">
+    <button class="hb" data-close aria-label="Назад"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="ttl"><div class="nm h">Полка</div></div>
+  </div>
+  <div class="hl"><div id="yL"></div><div id="yT" aria-live="polite"></div></div>
+  <div class="sv" id="yB"><label class="big plain file" id="yPh">Фото<input type="file" accept="image/*" capture="environment" aria-label="Фото"></label><button class="big pri" id="yRec">Голос</button><button class="big pri" id="yOk" hidden></button></div>
 </div>
 
 <div class="ov" id="xf" hidden>
@@ -365,7 +400,7 @@ S.sent = S.sent || {}; S.files = S.files || {}; S.run = S.run || newRun();   // 
 // откуда брать свежий список: в APK — адрес сайта из сборки, на сайте — тот же сайт
 const ONLINE = AB && AB.onlineBase ? AB.onlineBase() : '';
 const APPV = (document.querySelector('meta[name=app-version]') || {}).content || '';
-function unlock() { if (['#sheet', '#scan', '#dig', '#xf', '#hist'].every(s => $(s).hidden)) document.body.classList.remove('lock'); }
+function unlock() { if (['#sheet', '#scan', '#dig', '#xf', '#hist', '#say'].every(s => $(s).hidden)) document.body.classList.remove('lock'); }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Память телефона заполнена'); } }
 function store() { save(); drawSend(); later(HOLD + 200); }   // every change goes to the server by itself, about a minute later
 function newRun() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
@@ -910,7 +945,60 @@ $('#xDel').onclick = async () => {
   back(() => render());
 };
 
+/* ---------- barcode reader for iPhone ----------
+   iPhone has no BarcodeDetector, so EAN-13, EAN-8 and UPC-A are read here. The same code as in «Склад Центр» (сервер\web\scan.js): change both. */
+const EAN = (() => {
+const good = s => /^(\d{8}|\d{12,14})$/.test(s) && eanOk(s);
+const L = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112'].map(s => [...s].map(Number)), G = L.map(p => [...p].reverse()), FIRST = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL']
+/* e: places where the row changes colour; i: the first edge of a possible code */
+function digit(e, i, both) {
+  const m = (e[i + 4] - e[i]) / 7; let best = 1.6, d = null
+  for (const [k, T] of both ? [['L', L], ['G', G]] : [['L', L]]) for (let n = 0; n < 10; n++) { let s = 0; for (let j = 0; j < 4; j++) s += Math.abs((e[i + j + 1] - e[i + j]) / m - T[n][j]); if (s < best) { best = s; d = [k, n] } }
+  return d
+}
+function code(e, i) {
+  for (const [half, mods] of [[6, 95], [4, 67]]) {
+    const z = i + 8 * half + 11; if (z >= e.length) continue; const m = (e[z] - e[i]) / mods, ok = (a, n) => { for (let j = a; j < a + n; j++) if (Math.abs((e[j + 1] - e[j]) / m - 1) > .75) return 0; return 1 }
+    if (m < 1 || !ok(i, 3) || !ok(i + 3 + 4 * half, 5) || !ok(z - 3, 3) || i && (e[i] - e[i - 1]) / m < 4) continue
+    let s = '', p = ''
+    for (let k = 0; k < half; k++) { const d = digit(e, i + 3 + 4 * k, half === 6); if (!d) { s = null; break } p += d[0]; s += d[1] }
+    for (let k = 0; s !== null && k < half; k++) { const d = digit(e, i + 8 + 4 * half + 4 * k); s = d ? s + d[1] : null }
+    if (s === null) continue; if (half === 6) { const f = FIRST.indexOf(p); if (f < 0) continue; s = f + s } if (good(s)) return half === 6 && s[0] === '0' ? s.slice(1) : s
+  }
+}
+/* one row of brightness: an edge is where it crosses its own local average; the average is taken over windows of several sizes */
+function row(v) {
+  const n = v.length, S = new Float64Array(n + 1); for (let i = 0; i < n; i++) S[i + 1] = S[i] + v[i]
+  for (const w of [n >> 5, n >> 4, n >> 3]) {
+    const e = [], up = []; let p = 0, dark = false
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - w), b = Math.min(n, i + w + 1), d = v[i] - (S[b] - S[a]) / (b - a), now = d < (dark ? 2 : -2)
+      if (now !== dark) { e.push(i ? i - 1 + Math.min(1, Math.max(0, p / (p - d || 1))) : 0); up.push(now); dark = now } p = d
+    }
+    for (let i = 0; i + 43 < e.length; i++) if (up[i]) { const c = code(e, i); if (c) return c }
+  }
+}
+/* img: canvas. Rows, columns, and both the other way round; two equal answers are needed */
+function read(cv) {
+  const w = cv.width, h = cv.height, D = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data, Y = new Uint8Array(w * h), seen = {}
+  for (let i = 0, j = 0; i < Y.length; i++, j += 4) Y[i] = (D[j] * 77 + D[j + 1] * 150 + D[j + 2] * 29) >> 8
+  const vote = v => { for (const x of [v, v.slice().reverse()]) { const c = row(x); if (c) return (seen[c] = (seen[c] || 0) + 1) > 1 && c } }
+  for (const [len, wide, at] of [[w, h, (k, r) => r * w + k], [h, w, (k, r) => k * w + r]]) for (let q = 0; q < 25; q++) {
+    const r = Math.round(wide * (.5 + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * .036)), v = new Float32Array(len); if (r < 2 || r > wide - 3) continue
+    for (let k = 0; k < len; k++) v[k] = (Y[at(k, r - 1)] + Y[at(k, r)] + Y[at(k, r + 1)]) / 3
+    const c = vote(v); if (c) return c
+  }
+}
+const draw = (src, w, h, max, part = 1) => { const cw = w * part, ch = h * (part < 1 ? .5 : 1), k = Math.min(1, max / Math.max(cw, ch)), c = document.createElement('canvas'); c.width = Math.round(cw * k); c.height = Math.round(ch * k); c.getContext('2d', { willReadFrequently: true }).drawImage(src, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, c.width, c.height); return c }
+async function still(f) {   // a photo of the code: whole, then its middle at full size
+  const b = await createImageBitmap(f);
+  for (const [m, p] of [[1600, 1], [900, 1], [1600, .6], [2400, 1]]) { const c = read(draw(b, b.width, b.height, m, p)); if (c) return c; }
+}
+return {read, draw, still};
+})();
+
 /* ---------- scanner ---------- */
+let looks = 0;
 let stream = null, det = null, scanT = null, lastRead = null, reads = 0;
 let nativeCb = null;
 window.onNativeScan = r => { const f = nativeCb; nativeCb = null; if (f) f(r || {}); };   // ответ своего сканера APK
@@ -930,7 +1018,7 @@ async function openScanner(mode) {
   $('#scMsg').textContent = ''; $('#scTorch').hidden = true; $('#scTorch').classList.remove('on');
   $('#scan').hidden = false; document.body.classList.add('lock');
   pushLayer(closeScanner);
-  const noCam = () => { $('#scMsg').textContent = 'Камера здесь не читает штрихкоды. Нажмите «Цифры».'; };
+  $('#scPh').hidden = !!AB;   // a photo of the code: when the camera is not allowed or the code is hard to read
   try {
     det = null;
     if ('BarcodeDetector' in window) {
@@ -938,13 +1026,13 @@ async function openScanner(mode) {
       const fm = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'codabar'].filter(f => sup.includes(f));
       if (fm.length) det = new BarcodeDetector({formats: fm});
     }
-    if (!det && !AB) { noCam(); return; }
-    const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
+    const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: det || AB ? 1280 : 1920}, height: {ideal: det || AB ? 720 : 1080}}, audio: false});
     if ($('#scan').hidden) { s.getTracks().forEach(t => t.stop()); return; }
     stream = s;
     const v = $('#vid'); v.srcObject = stream; await v.play();
     const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
     if (cap.focusMode && cap.focusMode.includes('continuous')) tr.applyConstraints({advanced: [{focusMode: 'continuous'}]}).catch(() => {});
+    if (!det && !AB && cap.zoom && cap.zoom.max >= 2) tr.applyConstraints({advanced: [{zoom: 2}]}).catch(() => {});   // iPhone is not sharp nearer than 15–20 cm: the code stays large from there
     $('#scTorch').hidden = !cap.torch;
     tick();
   } catch (e) { $('#scMsg').textContent = 'Нет доступа к камере'; }
@@ -956,6 +1044,7 @@ async function tick() {
     try {
       let code;
       if (det) code = (await det.detect(v)).map(x => (x.rawValue || '').trim()).find(validCode);
+      if (!det && !AB) code = EAN.read(EAN.draw(v, v.videoWidth, v.videoHeight, ...(looks++ % 2 ? [1100, .8] : [1300, .5])));
       if (!code && AB) code = abDecode(v);   // в APK: zxing подстраховывает встроенный детектор
       if (code) {
         if (code === lastRead) { if (++reads >= 2) { beep(); stopStream(); back(() => handleCode(code, true)); return; } }
@@ -976,6 +1065,12 @@ function abDecode(v) {
   return validCode(r) ? r : null;
 }
 function stopStream() { clearTimeout(scanT); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } lastRead = null; reads = 0; }
+$('#scPh input').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('#scMsg').textContent = '…'; const code = await EAN.still(f).catch(() => null); if ($('#scan').hidden) return;
+  if (!code) { $('#scMsg').textContent = 'Код не прочитался'; return; }
+  beep(); stopStream(); back(() => handleCode(code, true));
+};
 function closeScanner() { stopStream(); $('#vid').srcObject = null; $('#scan').hidden = true; unlock(); }
 $('#scTorch').onclick = () => {
   if (!stream) return; const b = $('#scTorch'), on = !b.classList.contains('on');
@@ -1033,22 +1128,40 @@ let dig = '';
 const DKEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫'];
 $('#dPad').style.gridTemplateColumns = 'repeat(3,1fr)';
 $('#dPad').innerHTML = DKEYS.map(k => `<button class="key${'⌫C'.includes(k) ? ' op' : ''}" data-k="${k}">${k}</button>`).join('');
-function drawDig() { $('#dDisp').innerHTML = dig ? `<div class="tot dg">${esc(dig)}</div>` : '<div class="tot dg z">0000000000000</div>'; $('#dOk').disabled = dig.length < 6; }
+let digSaid = false;   // said aloud, not typed: a slip shows at once
+function drawDig() {
+  $('#dDisp').innerHTML = (dig ? `<div class="tot dg">${esc(dig)}</div>` : '<div class="tot dg z">0000000000000</div>') + (digSaid && !validCode(dig) ? '<div class="err">Цифры не сходятся</div>' : '');
+  $('#dOk').disabled = dig.length < 6;
+  const ids = new Map(); if (dig.length > 3 && (!scanMode || scanMode.kind === 'find')) for (const c in BC) if (c.endsWith(dig) && BY[BC[c]]) { ids.set(BC[c], c); if (ids.size > 3) break; }      // the last digits are enough when they are nobody else's
+  $('#dHit').innerHTML = ids.size > 3 ? '' : [...ids].map(([id, c]) => `<button data-c="${esc(c)}">${BY[id].ph ? `<img alt="" src="${phUrl(BY[id])}">` : ''}<span>${esc(title(BY[id]))}</span></button>`).join('');
+}
+$('#dHit').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { micStop(true); back(() => handleCode(b.dataset.c, true)); } };
+$('#dSay').onclick = async () => {
+  if (mic) return micStop();
+  if (!S.key) return login();
+  const b = $('#dSay'), show = (t, on) => { b.textContent = t; b.classList.toggle('rec', !!on); };
+  if (await micStart(true, async snd => {
+    show('…'); b.disabled = true;
+    try { const o = await srv('code', snd, 40e3); if (o.d) { dig = o.d.slice(0, 14); digSaid = true; drawDig(); } else toast('Не расслышал'); }
+    catch (e) { toast(e instanceof Refused ? e.message : 'Нет связи'); }
+    b.disabled = false; show('Голос');
+  }, (heard, drop) => { if (!heard) { show('Голос'); if (!drop) toast('Не расслышал'); } })) show('Стоп', true);
+};
 $('#scDigits').onclick = () => {
   stopStream(); $('#scan').hidden = true;
-  layers[layers.length - 1] = () => { $('#dig').hidden = true; unlock(); };
+  layers[layers.length - 1] = () => { micStop(true); $('#dig').hidden = true; unlock(); };
   if (document.activeElement) document.activeElement.blur();   // клавиатурный сканер — в цифры, а не в поиск
-  dig = ''; drawDig(); $('#dig').hidden = false;
+  dig = ''; digSaid = false; drawDig(); $('#dig').hidden = false;
 };
 function openDigits() {   // после «Цифры» в сканере APK
   if (document.activeElement) document.activeElement.blur();
-  dig = ''; drawDig(); $('#dig').hidden = false; document.body.classList.add('lock');
-  pushLayer(() => { $('#dig').hidden = true; unlock(); });
+  dig = ''; digSaid = false; drawDig(); $('#dig').hidden = false; document.body.classList.add('lock');
+  pushLayer(() => { micStop(true); $('#dig').hidden = true; unlock(); });
 }
 $('#dPad').addEventListener('click', e => {
   const b = e.target.closest('.key'); if (!b) return; const k = b.dataset.k;
   if (k === '⌫') dig = dig.slice(0, -1); else if (k === 'C') dig = ''; else if (dig.length < 14) dig += k;
-  drawDig();
+  digSaid = false; drawDig();
 });
 $('#dOk').onclick = async () => {
   if (!validCode(dig)) { await ask('Цифры не сходятся. Проверьте штрихкод.', ['Исправить']); return; }
@@ -1075,7 +1188,7 @@ addEventListener('keydown', e => {
 });
 async function wedge(code) {
   beep();
-  if (!$('#dlg').hidden || !$('#scan').hidden || !$('#dig').hidden) return;
+  if (!$('#dlg').hidden || !$('#scan').hidden || !$('#dig').hidden || !$('#say').hidden) return;
   if (XF) { extraCode(code); return; }
   if (cur) {
     const id = cur.id;
@@ -1132,7 +1245,7 @@ $('#menu').onclick = async () => {
   if (pick === 'Очистить всё' && S.key && left()) await Promise.race([push(true), new Promise(r => setTimeout(r, 4000))]);
   if (pick === 'Очистить всё' && await ask((left() ? `Не отправлено: ${left()}\n` : '') + 'Удалить с телефона все подсчёты и новые штрихкоды? Это не отменить.', ['Отмена', 'Удалить'], '', 0) === 1) {
     const ph = [...S.extra.flatMap(x => x.ph || []), ...Object.values(S.phs).flat()]; if (ph.length && AB && AB.dropPhotos) AB.dropPhotos(ph.join(' '));
-    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; S.nobc = {}; S.phs = {}; S.sent = {}; S.files = {}; S.run = newRun(); S.clearedAt = new Date().toISOString(); store(); index(); render(); toast('Очищено');
+    S.counts = {}; S.bcs = {}; S.notes = {}; S.extra = []; S.nobc = {}; S.phs = {}; S.shelf = []; S.said = ''; S.sent = {}; S.files = {}; S.run = newRun(); S.clearedAt = new Date().toISOString(); store(); index(); render(); toast('Очищено');
   }
 };
 
@@ -1179,7 +1292,7 @@ class Refused extends Error { constructor(t, code) { super(t); this.code = code;
 async function srv(path, body, wait = 30e3) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), wait);
   try {
-    const raw = body instanceof Blob, r = await fetch(SRV + '/api/phone/' + path, {method: 'POST', signal: ac.signal, credentials: 'omit', headers: {'Content-Type': raw ? 'image/jpeg' : 'application/json', ...(S.key ? {'X-Phone-Key': S.key} : {})}, body: raw ? body : JSON.stringify(body)});
+    const raw = body instanceof Blob, r = await fetch(SRV + '/api/phone/' + path, {method: 'POST', signal: ac.signal, credentials: 'omit', headers: {'Content-Type': raw ? body.type || 'image/jpeg' : 'application/json', ...(S.key ? {'X-Phone-Key': S.key} : {})}, body: raw ? body : JSON.stringify(body)});
     const o = await r.json(); if (!r.ok) throw new Refused(o.error || '', r.status);
     return o;
   } finally { clearTimeout(tm); }
@@ -1281,6 +1394,132 @@ async function getRanges(now) {
     const o = await srv('ranges', {}); RANGE = o; await c.put('ranges.json', new Response(JSON.stringify(o), {headers: {'Content-Type': 'application/json'}})); S.rangeAt = Date.now(); save();
   } catch (e) {}
 }
+
+/* ---------- microphone ----------
+   16-bit mono 16 kHz, sent in pieces cut in a pause: the server's speech service takes 30 s at most and is paid by every 15 s. Silence is not sent. */
+let mic = null;
+async function micStart(one, piece, end) {   // one: a single phrase, it ends by itself in a pause. piece(sound), end(was anything heard)
+  const X = window.AudioContext || window.webkitAudioContext, ctx = new X(); ctx.resume().catch(() => {});   // inside the tap, or iPhone keeps it silent
+  let s; try { s = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, noiseSuppression: true, autoGainControl: true}}); }
+  catch (e) { ctx.close(); toast('Нет доступа к микрофону'); return false; }
+  const step = ctx.sampleRate / 16000, node = ctx.createScriptProcessor(4096, 1, 1), src = ctx.createMediaStreamSource(s), sec = 4096 / ctx.sampleRate;
+  let buf = [], n = 0, pos = 0, sum = 0, cnt = 0, top = .02, still = 0, loud = 0, any = false, all = 0;
+  const flush = () => { if (loud > 1) { any = true; piece(new Blob(buf, {type: 'application/octet-stream'})); } buf = []; n = 0; loud = 0; };
+  const me = mic = {ctx, stop(drop) {
+    if (mic !== me) return; mic = null; node.onaudioprocess = null; s.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); if (me.lock) me.lock.release().catch(() => {});
+    if (drop) loud = 0; flush(); end(any, drop);
+  }};
+  node.onaudioprocess = e => {
+    const x = e.inputBuffer.getChannelData(0), out = new Int16Array(Math.ceil(x.length / step) + 1); let k = 0, pw = 0;
+    for (const v of x) { sum += v; cnt++; pw += v * v; if (++pos >= step) { pos -= step; out[k++] = Math.max(-1, Math.min(1, sum / cnt)) * 32767; sum = cnt = 0; } }
+    const lv = Math.sqrt(pw / x.length); top = Math.max(top * .997, lv);
+    if (lv > Math.max(.008, top * .2)) { loud++; still = 0; } else still += sec;
+    buf.push(out.slice(0, k)); n += k; all += sec; const len = n / 16000;
+    if (!loud && buf.length > 6) n -= buf.shift().length;
+    if (one) { if (loud > 1 && still > 1.5 || len > 27 || !loud && all > 8) me.stop(); }
+    else if (loud && (len > 10 && still > .25 || len > 27)) flush();
+  };
+  src.connect(node); node.connect(ctx.destination);
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (mic === me) me.lock = l; else l.release(); }).catch(() => {});
+  return true;
+}
+function micStop(drop) { if (mic) mic.stop(drop); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) micStop(); });
+
+/* ---------- a shelf by voice or photo ----------
+   What is on the shelf is read aloud or photographed, the server finds the cards, a person checks the list and saves. Until then the lines live in S.shelf; words not sorted yet in S.said. */
+S.shelf = S.shelf || []; S.said = S.said || '';
+let talk = null, busy = 0;
+const NUM = /^\d+([.,]\d+)?$/;
+function shE(r) {   // line -> expression of the count sheet
+  const it = BY[r.id], v = String(r.q).trim().replace('.', ','); if (!NUM.test(v)) return '';
+  return v + (it && r.u === 'уп' && it.p ? 'у' : it && r.u === 'кг' && it.u !== 'кг' && it.g ? 'к' : '');
+}
+const shBad = r => { const e = shE(r); return !e || !!(BY[r.id] && evalE(BY[r.id], e).err); };
+const shOk = r => r.ok && !shBad(r);
+function drawSay() {
+  $('#yL').innerHTML = S.shelf.map((r, i) => {
+    const it = BY[r.id];
+    return `<div class="yr">${it && it.ph ? `<img alt="" src="${phUrl(it)}">` : ''}<button class="yn" data-i="${i}">${esc(it ? title(it) : r.n)}<small>${esc(r.h)}</small>${r.ok ? it ? '' : '<span class="tag">Нет в списке</span>' : `<span class="tag">${it ? 'Проверьте' : 'Не нашёлся'}</span>`}</button><input data-q="${i}" inputmode="decimal" aria-label="Сколько" value="${esc(r.q)}"${r.q !== '' && shBad(r) ? ' class="bad"' : ''}><span class="yu">${esc(it && !/[ук]$/.test(shE(r)) ? it.u : r.u || 'шт')}</span></div>`;
+  }).join('');
+  $('#yT').textContent = talk ? talk.L.join(' ') || (mic ? 'Слушаю…' : '…') : busy ? S.said || '…' : S.said;
+  const b = $('#yRec'); b.textContent = mic ? 'Стоп' : 'Голос'; b.classList.toggle('rec', !!mic); b.disabled = !mic && !!(talk || busy); $('#yPh').hidden = !!mic || !!(AB && !NATIVE);
+  drawSayOk();
+}
+function drawSayOk() {
+  const n = S.shelf.filter(shOk).length, b = $('#yOk'); b.hidden = !n || !!mic; b.textContent = 'Сохранить ' + n;
+  $('#yRec').classList.toggle('pri', b.hidden); $('#yRec').classList.toggle('plain', !b.hidden);
+}
+$('#hSay').onclick = () => {
+  if (document.activeElement) document.activeElement.blur();
+  $('#say').hidden = false; document.body.classList.add('lock'); drawSay();
+  pushLayer(() => { micStop(); $('#say').hidden = true; unlock(); if (CAT && !$('#q').value.trim()) render(); });
+  if (S.said && !busy && S.key) sort('');
+};
+async function sayAsk(fn, quiet) {   // -> true when the lines have come
+  busy++; drawSay(); let ok = false;
+  try {
+    const o = await fn();
+    for (const x of o.L) { const id = BY[x.id] ? x.id : null; S.shelf.push({h: x.h, n: x.n, q: x.q == null ? '' : fmt(x.q), u: x.u || '', b: x.b || '', id, ok: !!(id && x.sure), alt: (x.alt || []).filter(a => BY[a])}); }
+    if (!o.L.length && !quiet) toast('Товаров не нашлось'); ok = true;
+  } catch (e) { if (e.code === 401) { delete S.key; drawSend(); } toast(e instanceof Refused && e.message ? e.message : 'Нет связи'); }
+  busy--; save(); drawSay(); return ok;
+}
+async function sort(t) { S.said = (S.said + ' ' + t).trim(); save(); const w = S.said; if (w && await sayAsk(() => srv('shelf', {t: w}, 120e3))) { S.said = S.said.slice(w.length).trim(); save(); drawSay(); } }
+$('#yRec').onclick = async () => {
+  if (mic) return micStop();
+  if (!S.key) return login();
+  const t = {L: [], wait: 0, end: false, err: ''};
+  const done = () => { if (!t.end || t.wait || talk !== t) return; talk = null; const w = t.L.join(' ').trim(); if (t.err || !w) toast(t.err || 'Не расслышал'); drawSay(); if (w) sort(w); };
+  const piece = async snd => {
+    const i = t.L.push('') - 1; t.wait++;
+    for (let k = 1; ; k++) {
+      try { t.L[i] = (await srv('voice', snd, 40e3)).t || ''; break; }
+      catch (e) { if (e instanceof Refused || k > 4) { t.err = e instanceof Refused && e.message ? e.message : 'Нет связи'; break; } await new Promise(r => setTimeout(r, 2000 * k)); }
+    }
+    t.wait--; drawSay(); done();
+  };
+  talk = t; if (!await micStart(false, piece, () => { t.end = true; drawSay(); done(); })) talk = null;
+  drawSay();
+};
+async function sayPhoto(f) {
+  let b; try { b = await createImageBitmap(f); } catch (e) { toast('Фото не открылось'); return; }
+  const k = Math.min(1, 1800 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+  const j = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)), code = await EAN.still(f).catch(() => null), id = code && BY[BC[code]] ? BC[code] : null, n = S.shelf.length;
+  await sayAsk(() => srv('look', j, 120e3), !!id);
+  if (!id || S.shelf.slice(n).some(r => r.id === id && r.ok)) return;      // the barcode is on the photo itself: that good is certain
+  const r = S.shelf.slice(n).find(r => r.id === id || r.alt.includes(id)); if (r) { r.id = id; r.ok = true; } else S.shelf.push({h: code, n: title(BY[id]), q: '', u: '', b: code, id, ok: true, alt: []});
+  save(); drawSay();
+}
+$('#yPh').addEventListener('click', e => {
+  if (!S.key) { e.preventDefault(); login(); return; }
+  if (!NATIVE) return; e.preventDefault();
+  nativeCb = async r => { for (const n of r.photos || []) { try { await sayPhoto(await (await fetch(npUrl(n))).blob()); } catch (e) {} if (AB.dropPhotos) AB.dropPhotos(n); } };
+  AB.scan('photo', 'Полка');
+});
+$('#yPh input').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) sayPhoto(f); };
+$('#yL').addEventListener('input', e => { const i = e.target.dataset.q; if (i == null) return; const r = S.shelf[i]; r.q = e.target.value.trim(); e.target.classList.toggle('bad', r.q !== '' && shBad(r)); save(); drawSayOk(); });
+$('#yL').addEventListener('click', async e => {
+  const b = e.target.closest('[data-i]'); if (!b) return;
+  const r = S.shelf[b.dataset.i], ids = [...new Set([r.id, ...r.alt].filter(Boolean))], a = await ask(r.h, [...ids.map(id => title(BY[id])), 'Нет в списке', 'Убрать'], '', r.id ? 0 : -1, 'col');
+  if (a == null) return;
+  if (a === ids.length + 1) S.shelf = S.shelf.filter(x => x !== r);
+  else { if (r.id && ids[a] !== r.id) r.alt.push(r.id); r.id = ids[a] || null; r.ok = true; }
+  save(); drawSay();
+});
+$('#yOk').onclick = async () => {
+  const go = S.shelf.filter(shOk), had = go.filter(r => r.id && S.counts[r.id] && S.counts[r.id].q > 0); let add = false; stale = false;
+  for (const r of go) if (r.id) { const it = BY[r.id], q = evalE(it, shE(r)).q; if (odd(it, q) && await ask(`${title(it)}\n${fmt(q)} ${it.u} — верно?`, ['Исправить', 'Верно'], '', 0) !== 1) return; }
+  if (had.length) { const a = await ask(`Уже посчитано:\n${had.slice(0, 4).map(r => title(BY[r.id]) + ' — ' + fmt(S.counts[r.id].q)).join('\n')}${had.length > 4 ? '\n…' : ''}`, ['Прибавить', 'Заменить']); if (a == null) return; add = a === 0; }
+  const seen = {};
+  for (const r of go) {
+    const t = new Date().toISOString(), it = BY[r.id];
+    if (!it) { S.extra.push({k: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n: r.n, p: null, q: Number(String(r.q).replace(',', '.')), x: '', b: r.b, ph: [], t, w: S.who}); continue; }
+    const c = S.counts[it.id], e = (seen[it.id] || add) && c && c.q > 0 ? c.e + '+' + shE(r) : shE(r), {q} = evalE(it, e); seen[it.id] = 1;      // the same good in two places of the shelf adds up
+    S.counts[it.id] = {e, q, t, n: it.n, a: it.a, c: it.c, z: it.z, u: it.u, w: S.who}; S.log.push([it.id, e, q, t]);
+  }
+  S.shelf = S.shelf.filter(r => !go.includes(r)); store(); toast('Сохранено: ' + go.length); drawSay(); if (!S.shelf.length) back();
+};
 
 /* ---------- start ---------- */
 (async () => {
